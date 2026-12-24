@@ -26,7 +26,9 @@ jobs:
               cert=c00e32dd95d25aee512d25e5e632ffaf2e6e710f2a8e2a680861c09f6d86d517
               ;;
           esac
-          "$signer" verify --print-certs Xstudio.apk | grep -Fx "Signer #1 certificate SHA-256 digest: $cert"
+          # Build Tools versions use different prefixes for the signer.
+          certificates=$("$signer" verify --print-certs Xstudio.apk)
+          grep -F "SHA-256 digest: $cert" <<< "$certificates"
           metadata=$("$(dirname "$signer")/aapt2" dump badging Xstudio.apk)
           grep -F "package: name='$package'" <<< "$metadata"
           grep -F "versionName='${GITHUB_REF_NAME#v}'" <<< "$metadata"
