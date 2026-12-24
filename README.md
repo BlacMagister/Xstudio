@@ -1,6 +1,6 @@
 # Xstudio Android
 
-[Unduh APK](https://github.com/BlacMagister/Xstudio/releases/latest/download/Xstudio.apk) · [Halaman unduh](https://blacmagister.github.io/Xstudio/) · [Coba di browser](https://blacmagister.github.io/Xstudio/studio/)
+[Unduh APK](https://raw.githubusercontent.com/BlacMagister/Xstudio/main/downloads/Xstudio.apk) · [Halaman unduh](https://blacmagister.github.io/Xstudio/) · [Coba di browser](https://blacmagister.github.io/Xstudio/studio/)
 
 <img alt="Editor Xstudio" src="docs/editor.png" width="210"> <img alt="Aktivitas MCP" src="docs/aktivitas.png" width="210"> <img alt="Pratinjau permainan" src="docs/main.png" width="210">
 
