@@ -1,8 +1,8 @@
 # Xstudio Android
 
-**[Unduh Xstudio 0.3.0 Preview](downloads/preview/Xstudio-0.3.0-preview.apk)** · [SHA-256](downloads/preview/Xstudio-0.3.0-preview.apk.sha256) · [Analisis dan panduan](ANALISIS-STUDIO.md)
+**[Unduh Xstudio 0.3.0 Preview](downloads/Xstudio.apk)** · [SHA-256](downloads/Xstudio.apk.sha256) · [Analisis dan panduan](ANALISIS-STUDIO.md)
 
-Versi ini bisa dipasang langsung di atas Preview 0.2.0. Preview dipasang berdampingan dengan rilis 0.1.0 dan memiliki data sendiri. Untuk memindahkan proyek, unduh salinan .xstudio dari aplikasi lama dan buka lewat menu nama proyek di Preview. [APK rilis 0.1.0](downloads/Xstudio.apk) tetap tersedia dengan tanda tangan aslinya.
+Versi ini bisa dipasang langsung di atas Preview 0.2.0. Preview dipasang berdampingan dengan rilis 0.1.0 dan memiliki data sendiri. Untuk memindahkan proyek, unduh salinan .xstudio dari aplikasi lama dan buka lewat menu nama proyek di Preview.
 
 ![Editor Xstudio dalam posisi mendatar](docs/preview/landscape.png)
 

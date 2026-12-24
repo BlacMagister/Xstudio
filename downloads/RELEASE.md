@@ -1,8 +1,13 @@
-Versi awal Xstudio untuk Android 8+ dengan WebView terbaru dan OpenGL ES 3.
+Unduh **Xstudio.apk** untuk Android 8 atau lebih baru dengan WebView terbaru dan OpenGL ES 3.
 
-- Unduh **Xstudio.apk** di bawah ini dan pasang lewat HP.
-- Edit dunia 3D, buat Lava Rush, coba mekanik bawaan, atau periksa sintaks Luau.
-- Pilih **Hubungkan MCP** untuk membuat URL privat dan gunakan di klien AI yang mendukung MCP. Tautan aktif sampai diganti atau dicabut.
-- Publikasi memerlukan Place yang sudah ada dan izin Roblox Open Cloud. Simpan cadangan sebelum mengganti isi Place.
+**Pemasangan**
+Preview 0.3.0 bisa dipasang langsung di atas Preview 0.2.0. Jika masih memakai 0.1.0, kedua aplikasi akan terpasang terpisah. Simpan proyek lama melalui **Unduh proyek** dan buka salinan `.xstudio` lewat **File → Buka proyek** di versi baru.
 
-APK telah diverifikasi dengan apksigner. Alur Android diuji menggunakan simulasi browser dan respons penerbitan tiruan. Pengujian fisik di HP dan publikasi game ke Roblox belum dilakukan.
+**Perubahan utama**
+
+- Instalasi baru dimulai dengan Workspace kosong. Proyek tersimpan tetap dipulihkan saat aplikasi dibuka kembali.
+- Putar HP mendatar untuk melihat Explorer dan Properties bersamaan. Seret pembatas untuk mengubah ukuran panel.
+- Kelompokkan Part ke dalam Model dan Folder, lalu ekspor ke `.rbxlx`.
+- Buat Frame, TextLabel dan TextButton di tab UI. Periksa sintaks skrip melalui editor Luau dan lihat diagnostik di Output.
+
+Mode Test mendukung mekanik bawaan. Eksekusi skrip kustom dan pengujian multipemain memerlukan Roblox Studio resmi. Pengujian memakai simulasi browser dan belum mencakup HP fisik.
