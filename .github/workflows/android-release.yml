@@ -1,0 +1,25 @@
+name: Release signed Xstudio APK
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Android signature and checksum
+        working-directory: downloads
+        run: |
+          sha256sum -c Xstudio.apk.sha256
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$signer" verify --print-certs Xstudio.apk | grep -F 'SHA-256 digest: c00e32dd95d25aee512d25e5e632ffaf2e6e710f2a8e2a680861c09f6d86d517'
+      - name: Publish APK and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" downloads/Xstudio.apk downloads/Xstudio.apk.sha256 \
+            --verify-tag --title "Xstudio $GITHUB_REF_NAME · Android" --notes-file downloads/RELEASE.md --latest
