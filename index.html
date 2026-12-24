@@ -6,55 +6,114 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#15161d" />
+    <meta name="theme-color" content="#17191e" />
     <title>Xstudio</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <header>
+    <header class="edit">
       <div class="brand">
-        <img
-          class="mascot"
-          src="./android/res/drawable-nodpi/mascot.png"
-          width="36"
-          height="36"
-          alt="Xstudio"
-        /><b>Xstudio</b>
+        <span class="mark"><i data-lucide="box"></i></span><b>Xstudio</b>
       </div>
       <span class="divider"></span>
-      <button id="project"><span id="name"></span><i data-lucide="chevron-down"></i></button>
-      <span id="saved" title="Tersimpan di perangkat"
+      <button id="project" title="File dan proyek">
+        <span id="name"></span><i data-lucide="chevron-down"></i>
+      </button>
+      <span id="saved" title="Tersimpan di perangkat" hidden
         ><i data-lucide="hard-drive-download"></i
       ></span>
       <div class="spacer"></div>
-      <button id="test" title="Uji jalan"><i data-lucide="play"></i><span>Uji</span></button>
-      <button class="primary" id="publish"><i data-lucide="cloud-upload"></i>Publikasi</button>
+      <div id="history" class="bar">
+        <button id="undo" title="Urungkan (Ctrl+Z)"><i data-lucide="undo-2"></i></button>
+        <button id="redo" title="Ulangi (Ctrl+Y)"><i data-lucide="redo-2"></i></button>
+      </div>
+      <span class="divider"></span>
+      <button id="test" title="Uji dari spawn (F5)">
+        <i data-lucide="play"></i><span>Uji</span>
+      </button>
+      <button class="primary" id="publish" title="Publikasi ke Roblox">
+        <i data-lucide="cloud-upload"></i><span>Publikasi</span>
+      </button>
     </header>
+    <nav id="ribbon" class="edit" aria-label="Kategori alat">
+      <button data-ribbon="home">Home</button>
+      <button data-ribbon="model">Model</button>
+      <button data-ribbon="script">Script</button>
+      <button data-ribbon="view">View</button>
+      <div class="spacer"></div>
+      <button id="collapse" title="Lipat toolbar" aria-expanded="true">
+        <i data-lucide="chevron-down"></i>
+      </button>
+    </nav>
+    <nav id="tools" class="edit" aria-label="Alat editor">
+      <div data-group="home model">
+        <button data-mode="select" title="Pilih (1)">
+          <i data-lucide="mouse-pointer-2"></i>Select
+        </button>
+        <button data-mode="translate" title="Geser (2)"><i data-lucide="move"></i>Move</button>
+        <button data-mode="scale" title="Skala (3)"><i data-lucide="scaling"></i>Scale</button>
+        <button data-mode="rotate" title="Putar (4)"><i data-lucide="rotate-3d"></i>Rotate</button>
+      </div>
+      <div data-group="home">
+        <button id="add" title="Tambah Part"><i data-lucide="box"></i>Part</button>
+        <button id="paint" data-selection><span class="wheel"></span>Color</button>
+        <button id="surface" data-selection><i data-lucide="layers"></i>Material</button>
+      </div>
+      <div data-group="model">
+        <button id="snap"><i data-lucide="magnet"></i>Snap</button>
+        <button id="space"><i data-lucide="axis-3d"></i><span>World</span></button>
+      </div>
+      <div data-group="home model">
+        <button id="pin" data-selection title="Anchored"><i data-lucide="anchor"></i>Anchor</button>
+        <button id="lock" data-selection title="Kunci pemilihan di viewport">
+          <i data-lucide="lock"></i>Lock
+        </button>
+        <button id="multi" title="Pilih beberapa objek">
+          <i data-lucide="list-checks"></i>Multi
+        </button>
+      </div>
+      <div data-group="home">
+        <button id="toolbox"><i data-lucide="blocks"></i>Toolbox</button>
+        <button id="templates"><i data-lucide="layout-grid"></i>Template</button>
+      </div>
+      <div data-group="model">
+        <button id="duplicate" data-selection><i data-lucide="copy"></i>Duplicate</button>
+        <button id="remove" data-selection><i data-lucide="trash-2"></i>Delete</button>
+      </div>
+      <div data-group="script">
+        <button id="openScript" data-single><i data-lucide="code-xml"></i>Luau</button>
+        <button id="checkScripts"><i data-lucide="file-check"></i>Analisis</button>
+        <button id="audit"><i data-lucide="list-checks"></i>Audit</button>
+      </div>
+      <div data-group="script view">
+        <button id="testHere" data-scene title="Uji di depan kamera">
+          <i data-lucide="map-pin"></i>Test Here
+        </button>
+        <button id="testSpawn" data-scene><i data-lucide="play"></i>Test</button>
+      </div>
+      <div data-group="view">
+        <button id="grid"><i data-lucide="grid-3x3"></i>Grid</button>
+        <button id="light"><i data-lucide="moon-star"></i>Night</button>
+        <button id="reset"><i data-lucide="scan"></i>Reset</button>
+      </div>
+      <div data-group="view">
+        <button id="showExplorer"><i data-lucide="list-tree"></i>Explorer</button>
+        <button id="showProps"><i data-lucide="sliders-horizontal"></i>Properties</button>
+        <button id="showAI"><i data-lucide="sparkles"></i>Asisten</button>
+      </div>
+    </nav>
     <main>
       <section id="stage">
-        <canvas id="scene"></canvas>
+        <canvas id="scene" aria-label="Viewport 3D"></canvas>
+        <button id="viewpoint" class="float edit" title="Pilih sudut kamera">
+          <i data-lucide="box"></i><span>Perspektif</span><i data-lucide="chevron-down"></i>
+        </button>
         <button id="watch" hidden class="edit float" title="Aktivitas AI">
           <i data-lucide="sparkles"></i><span>Aktivitas AI</span>
         </button>
-        <div id="history" class="float bar edit">
-          <button id="undo" title="Urungkan"><i data-lucide="undo-2"></i></button>
-          <button id="redo" title="Ulangi"><i data-lucide="redo-2"></i></button>
-          <span class="divider"></span>
-          <button id="grid" title="Kisi"><i data-lucide="grid-3x3"></i></button>
-        </div>
-        <button id="compass" class="edit" title="Atur ulang kamera">
+        <button id="compass" class="edit" title="Ketuk sumbu untuk mengarahkan kamera">
           <canvas width="168" height="168" id="axis"></canvas>
         </button>
-        <nav id="tools" class="float edit">
-          <button id="add"><i data-lucide="plus"></i>Tambah</button>
-          <hr />
-          <button data-mode="select" class="active">
-            <i data-lucide="mouse-pointer-2"></i>Pilih
-          </button>
-          <button data-mode="translate"><i data-lucide="move"></i>Geser</button>
-          <button data-mode="rotate"><i data-lucide="rotate-3d"></i>Putar</button>
-          <button data-mode="scale"><i data-lucide="scaling"></i>Skala</button>
-        </nav>
         <div id="camera" class="float bar edit">
           <button id="home" title="Lihat semua"><i data-lucide="scan"></i></button>
           <span class="divider"></span>
@@ -69,20 +128,25 @@
           <button id="copy" title="Duplikat"><i data-lucide="copy"></i></button>
           <button id="delete" title="Hapus"><i data-lucide="trash-2"></i></button>
         </div>
+        <output id="measure" class="float edit" hidden></output>
         <div class="playing">
           <div id="hud" class="float"></div>
-          <button id="stop" class="float"><i data-lucide="square"></i>Stop</button>
+          <button class="float" id="pause" title="Jeda"><i data-lucide="pause"></i></button
+          ><button id="stop" class="float"><i data-lucide="square"></i>Stop</button>
           <div id="joy"><span></span></div>
           <button id="jump"><i data-lucide="arrow-up"></i></button>
         </div>
       </section>
       <aside>
         <nav class="tabs">
-          <button data-tab="ai" class="active"><i data-lucide="sparkles"></i>Asisten AI</button>
-          <button data-tab="explorer"><i data-lucide="layers"></i>Explorer</button>
+          <button data-tab="explorer" class="active">
+            <i data-lucide="list-tree"></i>Explorer
+          </button>
+          <button data-tab="properties"><i data-lucide="sliders-horizontal"></i>Properties</button>
+          <button data-tab="ai"><i data-lucide="sparkles"></i>Asisten AI</button>
           <button id="close" title="Tutup"><i data-lucide="x"></i></button>
         </nav>
-        <section id="ai">
+        <section id="ai" hidden>
           <div id="feed" hidden>
             <div class="row"><strong>Aktivitas AI</strong><small id="connection">MCP</small></div>
             <div id="events"></div>
@@ -129,22 +193,60 @@
             </div>
           </form>
         </section>
-        <section id="explorer" hidden>
-          <div class="row workspace">
-            <strong>Workspace</strong
-            ><input id="search" placeholder="Cari objek" aria-label="Cari objek" />
+        <section id="explorer">
+          <div id="tree">
+            <div class="find">
+              <i data-lucide="search"></i
+              ><input
+                type="search"
+                id="search"
+                placeholder="Cari nama atau class"
+                aria-label="Cari objek"
+              />
+            </div>
+            <div class="row workspace">
+              <button id="branch" aria-expanded="true">
+                <i data-lucide="chevron-down"></i><i data-lucide="box"></i>Workspace<small
+                  id="count"
+                ></small>
+              </button>
+              <button id="insert" title="Tambah objek ke Workspace">
+                <i data-lucide="plus"></i>
+              </button>
+            </div>
+            <div id="list"></div>
+            <button id="lighting"><i data-lucide="sun"></i>Lighting<small></small></button>
           </div>
-          <div id="list"></div>
-          <div id="properties"></div>
+          <div id="inspector">
+            <div class="prop-title">
+              <i data-lucide="sliders-horizontal"></i> Properties <span id="className"></span>
+            </div>
+            <div class="find" id="filterRow">
+              <i data-lucide="search"></i
+              ><input
+                type="search"
+                id="propFilter"
+                placeholder="Filter properti"
+                aria-label="Filter properti"
+              />
+            </div>
+            <div id="properties"></div>
+          </div>
         </section>
       </aside>
-      <nav class="mobilebar">
-        <button id="mobileai">
-          <i data-lucide="sparkles"></i>Tulis ide game kamu…<i data-lucide="arrow-up"></i>
-        </button>
-        <button id="mobilelist" title="Explorer"><i data-lucide="layers"></i></button>
+      <nav class="mobilebar edit" aria-label="Panel">
+        <button id="mobilelist"><i data-lucide="list-tree"></i>Explorer</button>
+        <button id="mobileprops"><i data-lucide="sliders-horizontal"></i>Properties</button>
+        <button id="mobilebox"><i data-lucide="blocks"></i>Toolbox</button>
+        <button id="mobileai"><i data-lucide="sparkles"></i>Asisten AI</button>
       </nav>
     </main>
+    <footer class="edit">
+      <i data-lucide="box"></i><span id="counts"></span>
+      <div class="spacer"></div>
+      <button id="snapStatus"></button
+      ><button id="gridStatus"><i data-lucide="grid-3x3"></i>Grid</button>
+    </footer>
     <dialog>
       <div class="row">
         <h2></h2>

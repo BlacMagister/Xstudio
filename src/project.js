@@ -1,8 +1,7 @@
 import { materials, lava, behaviors } from './mechanics.js'
 import { signal } from './signal.js'
-import { base, island, obby, catalog, object } from './world.js'
+import { base, empty, island, obby, catalog, object, pieces, shapes } from './world.js'
 import { Matrix4, Euler, Vector3 } from 'three'
-import { pieces } from './world.js'
 
 function check(ok, msg = 'Format proyek tidak valid.') {
   if (!ok) throw new Error(msg)
@@ -34,6 +33,7 @@ export function validate(project) {
           'script',
           'material',
           'anchored',
+          'locked',
           'collide',
           'transparency',
           'channel',
@@ -44,7 +44,8 @@ export function validate(project) {
       check(Number.isInteger(o.channel) && o.channel >= 1 && o.channel <= 99, 'Saluran harus 1–99.')
     if (o.material !== undefined)
       check(typeof o.material === 'string' && Object.hasOwn(materials, o.material))
-    for (const k of ['anchored', 'collide']) check(o[k] === undefined || typeof o[k] === 'boolean')
+    for (const k of ['anchored', 'collide', 'locked'])
+      check(o[k] === undefined || typeof o[k] === 'boolean')
     if (o.transparency !== undefined)
       check(Number.isFinite(o.transparency) && o.transparency >= 0 && o.transparency <= 1)
     check(typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color))
@@ -93,8 +94,8 @@ export function localPlan(text, project) {
   if (/malam|siang|night|day/.test(q))
     return { message: 'Waktu diubah.', night: /malam|night/.test(q) }
   if (/pulau|island/.test(q)) return { message: 'Pulau Pinus siap.', template: 'island' }
-  if (/kosong|baseplate/.test(q))
-    return { message: 'Dunia kosong dengan titik mulai.', template: 'base' }
+  if (/kosong|empty/.test(q)) return { message: 'Workspace dikosongkan.', template: 'empty' }
+  if (/baseplate/.test(q)) return { message: 'Baseplate dan spawn siap.', template: 'base' }
   if (/karakter|npc|robot|character/.test(q)) {
     const color =
       Object.entries({
@@ -154,7 +155,7 @@ export function applyPlan(project, plan) {
     const n = plan.steps ?? 10
     check(Number.isInteger(n) && n >= 1 && n <= 60)
     p = obby(n)
-  } else if (plan.template === 'empty') p = { ...base(), items: [] }
+  } else if (plan.template === 'empty') p = empty()
   else check(!plan.template || plan.template === 'keep')
   if (plan.name !== undefined) p.name = plan.name
   if (plan.night !== undefined) p.night = plan.night
@@ -188,6 +189,7 @@ export function applyPlan(project, plan) {
           'script',
           'material',
           'anchored',
+          'locked',
           'collide',
           'transparency',
           'channel',
@@ -214,6 +216,7 @@ export function applyPlan(project, plan) {
           'script',
           'material',
           'anchored',
+          'locked',
           'collide',
           'transparency',
           'channel',
@@ -273,7 +276,8 @@ export function rbxlx(project) {
             return `<${k}>${values[col * 4 + row]}</${k}>`
           }).join('')
           const type = o.type === 'spawn' ? 'SpawnLocation' : 'Part'
-          const props = `<bool name="Anchored">${o.anchored ?? true}</bool><float name="Transparency">${o.transparency ?? 0}</float><token name="Material">${materials[o.material] ?? 256}</token><bool name="CanCollide">${o.collide ?? part.solid}</bool><Vector3 name="size">${vec(size.toArray())}</Vector3><CoordinateFrame name="CFrame">${vec(values.slice(12, 15))}${r}</CoordinateFrame><Color3uint8 name="Color3uint8">${0xff000000 + parseInt(part.color.slice(1), 16)}</Color3uint8><token name="shape">${['ball', 'coin'].includes(o.type) ? 0 : 1}</token><token name="TopSurface">0</token><token name="BottomSurface">0</token>`
+          const shape = o.type === 'coin' ? 0 : shapes.includes(o.type) ? shapes.indexOf(o.type) : 1
+          const props = `<bool name="Locked">${o.locked ?? false}</bool><bool name="Anchored">${o.anchored ?? true}</bool><float name="Transparency">${o.transparency ?? 0}</float><token name="Material">${materials[o.material] ?? 256}</token><bool name="CanCollide">${o.collide ?? part.solid}</bool><Vector3 name="size">${vec(size.toArray())}</Vector3><CoordinateFrame name="CFrame">${vec(values.slice(12, 15))}${r}</CoordinateFrame><Color3uint8 name="Color3uint8">${0xff000000 + parseInt(part.color.slice(1), 16)}</Color3uint8><token name="shape">${shape}</token><token name="TopSurface">0</token><token name="BottomSurface">0</token>`
           return node(type, single ? o.name : 'Part', props, single ? channel + script : '')
         })
         .join('')

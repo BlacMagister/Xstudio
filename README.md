@@ -1,8 +1,10 @@
 # Xstudio Android
 
-[Unduh APK](https://raw.githubusercontent.com/BlacMagister/Xstudio/main/downloads/Xstudio.apk) · [Halaman unduh](https://blacmagister.github.io/Xstudio/) · [Coba di browser](https://blacmagister.github.io/Xstudio/studio/)
+**[Unduh Xstudio 0.2.0 Preview](downloads/preview/Xstudio-0.2.0-preview.apk)** · [SHA-256](downloads/preview/Xstudio-0.2.0-preview.apk.sha256) · [Analisis dan panduan](ANALISIS-STUDIO.md)
 
-<img alt="Editor Xstudio" src="docs/editor.png" width="210"> <img alt="Aktivitas MCP" src="docs/aktivitas.png" width="210"> <img alt="Pratinjau permainan" src="docs/main.png" width="210">
+Preview dipasang berdampingan dengan aplikasi lama dan memiliki data sendiri. Untuk memindahkan proyek, unduh salinan .xstudio dari aplikasi lama dan buka lewat menu nama proyek di Preview. [APK rilis 0.1.0](downloads/Xstudio.apk) tetap tersedia dengan tanda tangan aslinya.
+
+<img alt="Workspace kosong" src="docs/preview/blank.png" width="180"> <img alt="Move dan Part" src="docs/preview/edit.png" width="180"> <img alt="Properties" src="docs/preview/properties.png" width="180"> <img alt="Pemeriksaan Luau" src="docs/preview/script.png" width="180">
 
 Gambar berasal dari simulasi browser HP. APK bertanda tangan menggunakan Android System WebView, Android 8+ dan OpenGL ES 3. Perbarui WebView. Aplikasi tidak memerlukan PC atau koneksi internet untuk membuat, menyimpan dan menguji proyek lokal.
 
@@ -10,10 +12,12 @@ Editor 3D untuk layar sentuh dengan konektor MCP, skrip Luau dan ekspor proyek R
 
 ## Coba di HP
 
-Buka alamat HTTPS Xstudio di browser yang mendukung WebGL 2. Ketuk kolom ide. Coba **buat Lava Rush**, **buat robot biru**, **buat obby 12 tahap** atau **buat game Sinyal Terakhir**. Mode lokal mencocokkan kata kunci dan menjalankan templat. Untuk permintaan bebas, gunakan MCP.
+Saat pertama kali dibuka, **Dunia Baru** berisi nol objek. Grid hanya panduan editor. Pilih **View → Grid** untuk menyembunyikannya. Xstudio membuka kembali proyek tersimpan pada penggunaan berikutnya. Ketuk nama proyek untuk memulai dunia kosong atau memilih template seperti Baseplate.
 
-- Seret untuk memutar kamera, cubit untuk zoom, geser dua jari untuk menggeser kamera. Ketuk sumbu di kanan atas untuk kembali.
-- Ketuk objek dan pilih Geser, Putar atau Skala. Buka Explorer untuk mengubah warna, ukuran, posisi dan skrip.
+- Ketuk **Home → Part** untuk mulai membangun. Geser baris alat ke samping untuk melihat alat lainnya. Ketuk **Toolbox** untuk memilih model lokal.
+- Seret area kosong untuk memutar kamera, cubit untuk zoom, geser dua jari untuk menggeser kamera. Ketuk sumbu di kanan atas untuk mengubah sudut kamera.
+- Pilih objek lewat viewport atau **Explorer**. Gunakan **Move**, **Scale**, **Rotate** atau ubah angka melalui **Properties**. Atur langkah dalam stud dan derajat lewat **Model → Snap**.
+- Ketuk **Asisten AI** untuk mencoba “buat Lava Rush”, “buat robot biru”, “buat obby 12 tahap” atau “buat game Sinyal Terakhir”. Mode lokal mencocokkan kata kunci dan menjalankan template. Untuk permintaan bebas, gunakan MCP.
 - Tombol Uji memberi pratinjau gerak dan lompatan dengan tabrakan sederhana. Jalankan skrip dan uji fisika sebenarnya di Roblox.
 - Nama proyek membuka menu impor dan ekspor. Proyek terakhir disimpan di browser ini. Unduh file `.xstudio` untuk cadangan dan `.rbxlx` untuk Roblox. Impor .rbxlx mendukung Part dan SpawnLocation di Workspace serta satu Script aktif per Part. Model menjadi Part terpisah. Impor mungkin menghilangkan properti dan class lain. Pertahankan berkas asli.
 - **Sinyal Terakhir** meminta pemain mendekati tiga suar berurutan lalu kembali ke spawn dalam 25 detik. Jangan ubah nama Suar 1–3 tanpa memperbarui skrip pada Spawn.
@@ -22,7 +26,7 @@ Buka alamat HTTPS Xstudio di browser yang mendukung WebGL 2. Ketuk kolom ide. Co
 
 ## Pasang di Android
 
-Buka halaman unduh di HP, ketuk Unduh APK lalu buka Xstudio.apk. Android mungkin meminta izin memasang aplikasi dari browser atau pengelola file. Periksa sumber dan file checksum pada halaman rilis. Simpan cadangan proyek sebelum menghapus data aplikasi.
+Unduh APK Preview di atas lalu buka file APK di HP. Android mungkin meminta izin memasang aplikasi dari browser atau pengelola file. Periksa sumber dan file checksum pada halaman rilis. Simpan cadangan proyek sebelum menghapus data aplikasi.
 
 ## Jalankan server sendiri (opsional)
 
@@ -42,7 +46,7 @@ Server ini untuk penggunaan pribadi. Lindungi editor dan /api dengan kontrol aks
 
 ## Pakai AI lewat MCP
 
-1. Ketuk kolom ide dan pilih **Hubungkan MCP → Buat URL privat**. APK memiliki alamat Xstudio Link bawaan dan mendukung server sendiri. Setelah terhubung, server menyimpan proyek aktif, skrip, prompt, riwayat aktivitas dan gambar kanvas 3D. URL memberi akses baca dan tulis hingga diputus atau diganti. Jangan membagikannya di chat atau repo.
+1. Buka **Asisten AI → Hubungkan MCP → Buat URL privat**. Untuk proyek dengan bentuk baru atau Locked, gunakan server MCP dari versi ini. APK memiliki alamat Xstudio Link bawaan dan mendukung server sendiri. Setelah terhubung, server menyimpan proyek aktif, skrip, prompt, riwayat aktivitas dan gambar kanvas 3D. URL memberi akses baca dan tulis hingga diputus atau diganti. Jangan membagikannya di chat atau repo.
 2. Tempel URL di pengaturan konektor MCP tepercaya yang mendukung Streamable HTTP dengan URL privat tanpa OAuth. Dukungan konektor dan izin menulis di ChatGPT atau Claude bergantung pada akun, aplikasi dan kebijakan workspace. Xstudio tidak membutuhkan API key OpenAI atau Anthropic.
 3. Tutup dialog, biarkan tab Xstudio terbuka dan beri prompt di **chat yang terhubung**. Contoh prompt berikut bisa langsung dicoba.
 
@@ -75,6 +79,8 @@ Lihat [panduan publikasi resmi Roblox](https://create.roblox.com/docs/cloud/guid
 
 Gunakan Linux dengan Node 24, JDK 21, Android SDK Platform 35, Build Tools 35.0.0 dan zip. Siapkan keystore privat dengan alias xstudio dan password di luar repo. Atur ANDROID_HOME, XSTUDIO_KEYSTORE, dan XSTUDIO_PASSWORD_FILE. Jalankan npm ci lalu bash android/build.sh. Skrip memeriksa alignment dan tanda tangan serta menghasilkan dist/Xstudio.apk. Gunakan kunci yang sama dan naikkan versionCode saat memperbarui rilis.
 
+Untuk membuat APK uji dengan paket terpisah, jalankan `XSTUDIO_VARIANT=preview bash android/build.sh` dengan kunci uji sendiri. Setelah build APK, jalankan `node scripts/check-apk.js` untuk memeriksa editor yang dibundel dengan kebijakan WebView di Chromium. Hasil tangkapan layar disimpan di `dist/screens`. Perintah ini memerlukan unzip dan Chromium. Jalankan sebelum build web berikutnya karena Vite mengosongkan dist.
+
 ## Verifikasi
 
 ```sh
@@ -87,4 +93,4 @@ npm run examples
 lune run scripts/check.luau
 ```
 
-Tes memakai klien MCP SDK, Chromium dengan emulasi sentuh, dan respons Roblox simulasi. Lune membaca empat file .rbxlx dan mengompilasi Luau. Tes tidak memublikasikan konten dan tidak menggantikan pengujian perangkat fisik atau Roblox Studio.
+Tes memakai klien MCP SDK, Chromium dengan emulasi sentuh, dan respons Roblox simulasi. Lune membaca enam file .rbxlx dan mengompilasi Luau. Tes tidak memublikasikan konten dan tidak menggantikan pengujian perangkat fisik atau Roblox Studio.

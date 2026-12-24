@@ -1,5 +1,5 @@
 import { Euler, Matrix4 } from 'three'
-import { object, coinScript } from './world.js'
+import { object, coinScript, shapes } from './world.js'
 import { validate } from './project.js'
 import { materials } from './mechanics.js'
 
@@ -26,7 +26,7 @@ export function parsePlace(text) {
   let omitted = 0
   for (const el of root.querySelectorAll('Item')) {
     const kind = el.getAttribute('class')
-    if (!['SpawnLocation', 'Part'].includes(kind)) {
+    if (!['SpawnLocation', 'Part', 'WedgePart', 'CornerWedgePart'].includes(kind)) {
       if (!['Folder', 'Model', 'Script'].includes(kind)) omitted++
       continue
     }
@@ -47,21 +47,21 @@ export function parsePlace(text) {
       (c) => c.getAttribute('class') === 'Script' && val(c, 'Disabled', 'false') !== 'true',
     )
     const script = source ? val(source, 'Source', '') : ''
-    const shape = val(el, 'shape', '1')
+    const shape =
+      kind === 'WedgePart' ? 3 : kind === 'CornerWedgePart' ? 4 : Number(val(el, 'shape', '1'))
     const type =
       kind === 'SpawnLocation'
         ? 'spawn'
-        : script === coinScript
+        : script === coinScript && shape === 0
           ? 'coin'
-          : shape === '0'
-            ? 'ball'
-            : 'block'
+          : shapes[shape] || 'block'
     const opts = {
       name: val(el, 'Name', kind).trim().slice(0, 64) || kind,
       rot,
       size,
       script,
       color: '#' + hex,
+      locked: val(el, 'Locked', 'false') === 'true',
       anchored: val(el, 'Anchored', 'false') === 'true',
       collide: val(el, 'CanCollide', 'true') === 'true',
       transparency: Number(val(el, 'Transparency', 0)),
@@ -78,6 +78,7 @@ export function parsePlace(text) {
     project.items.push(object(type, pos, opts))
     if (project.items.length > 400) throw Error('Maksimal 400 objek.')
   }
-  if (!project.items.length) throw Error('Tidak ada Part yang didukung.')
+  if (!project.items.length && root.querySelector('Item'))
+    throw Error('Tidak ada Part yang didukung.')
   return { project: validate(project), omitted }
 }

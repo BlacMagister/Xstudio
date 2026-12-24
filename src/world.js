@@ -1,10 +1,13 @@
 // Each entry is [label, default color, dimensions]. Prefabs use uniform scale.
 export const catalog = {
-  character: ['Karakter', '#5369f6'],
-  block: ['Balok', '#9b8aff', [5, 1, 5]],
+  block: ['Balok', '#a3a2a5', [4, 1, 2]],
   ball: ['Bola', '#ff9352', [3, 3, 3]],
+  cylinder: ['Silinder', '#a3a2a5', [4, 2, 2]],
+  wedge: ['Baji', '#a3a2a5', [4, 2, 4]],
+  corner: ['Baji sudut', '#a3a2a5', [4, 2, 4]],
   spawn: ['Spawn', '#f2f5ff', [4, 0.3, 4]],
   coin: ['Koin', '#ffbd16', [1.5, 1.5, 0.38]],
+  character: ['Karakter', '#5369f6'],
   tree: ['Pinus', '#27ad6b'],
   house: ['Rumah', '#f15d35'],
   crate: ['Peti', '#c58442'],
@@ -13,6 +16,12 @@ export const catalog = {
   island: ['Pulau', '#85d847'],
   bridge: ['Jembatan', '#e6984c'],
 }
+// Roblox PartType tokens, shared by the viewer, importer and exporter.
+export const shapes = ['ball', 'block', 'cylinder', 'wedge', 'corner']
+export function empty() {
+  return { name: 'Dunia Baru', night: false, items: [] }
+}
+
 export const coinScript = `local coin = script.Parent
 local busy = false
 coin.Touched:Connect(function(hit)
@@ -95,10 +104,10 @@ export function island() {
 }
 export function base() {
   return {
-    name: 'Dunia Baru',
+    name: 'Baseplate',
     night: false,
     items: [
-      object('block', [0, -0.5, 0], { name: 'Tanah', color: '#8bc967', size: [36, 1, 36] }),
+      object('block', [0, -0.5, 0], { name: 'Baseplate', color: '#999b9e', size: [36, 1, 36] }),
       object('spawn', [0, 0.15, 8]),
     ],
   }

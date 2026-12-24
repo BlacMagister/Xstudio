@@ -14,3 +14,17 @@ for _,name in {"Lava-Rush","Sinyal-Terakhir","Obby-Pelangi","Pulau-Pinus"} do
  end
  print(name, #w:GetDescendants(),count)
 end
+
+local function workspaceItems(name)
+ local place = roblox.deserializePlace(fs.readFile("dist/examples/"..name..".rbxlx"))
+ return place:GetService("Workspace"):GetChildren()
+end
+assert(#workspaceItems("Empty") == 0)
+local parts = workspaceItems("Shapes")
+assert(#parts == 5)
+for index, part in parts do
+ assert(part.Shape.Value == index - 1)
+ assert(part.Locked)
+ assert(part.CFrame.Position.X == (index - 1) * 6)
+end
+print("Empty and Shapes OK")

@@ -139,6 +139,7 @@ const triplet = z.array(z.number()).length(3)
 const attrs = {
   material: z.enum(Object.keys(materials)).optional(),
   anchored: z.boolean().optional(),
+  locked: z.boolean().optional(),
   collide: z.boolean().optional(),
   transparency: z.number().min(0).max(1).optional(),
   channel: z.number().int().min(1).max(99).optional(),
@@ -225,7 +226,7 @@ export async function serveMcp(id, req, res, body) {
     'edit_scene',
     {
       description:
-        'Edit Xstudio after get_scene. Use current revision. For a new game use template base (ground and spawn), island, lava (checkpoint and jump course), signal (timed beacon hunt), obby (steps), or empty (include a spawn). Default keep. Update/remove indices in template before adding. Catalog types without size are Models (uniform size [1,1,1], bottom pivot), others anchored Parts (center pivot). Y up, XYZ degrees. For primitive Parts choose behavior OR script. A switch opens all gates on the same numeric channel (1-99). Optional server Luau script on object. Never publish. Return a short summary in user language.',
+        'Edit Xstudio after get_scene. Use current revision. For a new game use template base (ground and spawn), island, lava (checkpoint and jump course), signal (timed beacon hunt), obby (steps), or empty (zero objects). Default keep. Update/remove indices in template before adding. Catalog types without size are Models (uniform size [1,1,1], bottom pivot), others anchored Parts (center pivot). Y up, XYZ degrees. For primitive Parts choose behavior OR script. A switch opens all gates on the same numeric channel (1-99). Optional server Luau script on object. Never publish. Return a short summary in user language.',
       inputSchema: {
         revision: z.number().int().nonnegative(),
         message: z.string().max(2000),

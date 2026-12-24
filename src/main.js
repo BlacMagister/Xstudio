@@ -1,136 +1,14 @@
 import { parsePlace } from './import.js'
-import { behaviorOf, behaviors, labels, materials } from './mechanics.js'
-import LuauCompiler from './luau.worker.js?worker&inline'
+import { behaviorOf, materials } from './mechanics.js'
+import { $, all, dialog, modal, icons, icon, symbols } from './ui.js'
+import { checkSyntax, compile, openScript } from './scripts.js'
+import { properties } from './properties.js'
 import { android, native } from './android.js'
 import './style.css'
-import {
-  createIcons,
-  ArrowUp,
-  ArrowUpRight,
-  ChevronDown,
-  HardDriveDownload,
-  Play,
-  CloudUpload,
-  Undo2,
-  Redo2,
-  Grid3x3,
-  Plus,
-  MousePointer2,
-  Move,
-  Rotate3d,
-  Scaling,
-  Scan,
-  Minus,
-  SlidersHorizontal,
-  Focus,
-  Copy,
-  Trash2,
-  Square,
-  Sparkles,
-  Layers,
-  X,
-  Blocks,
-  Bot,
-  MoonStar,
-  Box,
-  Circle,
-  Flag,
-  Coins,
-  Trees,
-  House,
-  Package,
-  Fence,
-  Mountain,
-  LandPlot,
-  Component,
-  CodeXml,
-  FileDown,
-  FolderOpen,
-  Download,
-  FilePlus,
-  Plug,
-} from 'lucide'
-import { base, island, object, catalog } from './world.js'
+import { empty, object, catalog } from './world.js'
 import { validate, localPlan, applyPlan, rbxlx } from './project.js'
 import { audit } from './audit.js'
 import { viewer } from './view.js'
-const icons = () =>
-  createIcons({
-    icons: {
-      ArrowUp,
-      ArrowUpRight,
-      ChevronDown,
-      HardDriveDownload,
-      Play,
-      CloudUpload,
-      Undo2,
-      Redo2,
-      Grid3x3,
-      Plus,
-      MousePointer2,
-      Move,
-      Rotate3d,
-      Scaling,
-      Scan,
-      Minus,
-      SlidersHorizontal,
-      Focus,
-      Copy,
-      Trash2,
-      Square,
-      Sparkles,
-      Layers,
-      X,
-      Blocks,
-      Bot,
-      MoonStar,
-      Box,
-      Circle,
-      Flag,
-      Coins,
-      Trees,
-      House,
-      Package,
-      Fence,
-      Mountain,
-      LandPlot,
-      Component,
-      CodeXml,
-      FileDown,
-      FolderOpen,
-      Download,
-      FilePlus,
-      Plug,
-    },
-  })
-const symbols = {
-  character: 'bot',
-  block: 'box',
-  ball: 'circle',
-  spawn: 'flag',
-  coin: 'coins',
-  tree: 'trees',
-  house: 'house',
-  crate: 'package',
-  fence: 'fence',
-  rock: 'mountain',
-  island: 'land-plot',
-  bridge: 'component',
-}
-const $ = (q) => document.querySelector(q)
-const all = (q) => [...document.querySelectorAll(q)]
-const icon = (name) => '<i data-lucide="' + name + '"></i>'
-const dialog = $('dialog')
-function modal(title, html) {
-  $('h2').textContent = title
-  $('#body').innerHTML = html + '<p class="error" role="alert"></p>'
-  icons()
-  dialog.showModal()
-}
-$('#dismiss').onclick = () => dialog.close()
-dialog.onclose = () => {
-  if (!dialog.open) $('#body').replaceChildren()
-}
 let timeout
 function toast(text) {
   if (dialog.open) {
@@ -146,12 +24,27 @@ const key = 'xstudio-project-v1'
 function load() {
   try {
     const saved = localStorage.getItem(key)
-    if (saved) return validate(JSON.parse(saved))
+    if (saved) {
+      const project = validate(JSON.parse(saved))
+      $('#saved').hidden = false
+      return project
+    }
   } catch {
     toast('Proyek lokal tidak terbaca.')
   }
-  return island()
+  return empty()
 }
+const optionsKey = 'xstudio-tools-v1'
+const options = { grid: true, local: false, studs: 1, degrees: 15 }
+try {
+  const saved = JSON.parse(localStorage.getItem(optionsKey))
+  for (const k of ['grid', 'local']) if (typeof saved?.[k] === 'boolean') options[k] = saved[k]
+  for (const k of ['studs', 'degrees'])
+    if (Number.isFinite(saved?.[k]) && saved[k] >= 0 && saved[k] <= (k === 'studs' ? 512 : 360))
+      options[k] = saved[k]
+} catch {}
+let selection = [],
+  multi = false
 let p = load(),
   selected = -1,
   mode = 'select',
@@ -160,7 +53,7 @@ const undo = [],
   redo = []
 let view
 try {
-  view = viewer($('#scene'), { select, change: (patch) => edit(patch, false) })
+  view = viewer($('#scene'), { select, change: edit })
 } catch {
   toast('WebGL 2 tidak tersedia. Gunakan browser dengan akselerasi grafis.')
 }
@@ -168,13 +61,14 @@ function refresh(fit = false) {
   $('#name').textContent = p.name
   $('#undo').disabled = !undo.length
   $('#redo').disabled = !redo.length
-  view?.load(p, selected, mode)
+  view?.load(p, selection, mode)
   if (fit) view?.home()
   inspector()
 }
 function save(fit) {
   try {
     localStorage.setItem(key, JSON.stringify(p))
+    $('#saved').hidden = false
   } catch {
     toast('Penyimpanan gagal. Unduh proyek agar aman.')
     $('#saved').hidden = true
@@ -194,7 +88,7 @@ function commit(next, i = -1, fit = false) {
   if (undo.length > 40) undo.shift()
   redo.length = 0
   p = next
-  selected = i
+  choose(Array.isArray(i) ? i : i < 0 ? [] : [i])
   save(fit)
   return true
 }
@@ -202,235 +96,423 @@ function travel(src, dst) {
   if (!src.length) return
   dst.push(p)
   p = src.pop()
-  selected = -1
+  choose([])
   save(true)
 }
 $('#undo').onclick = () => travel(undo, redo)
 $('#redo').onclick = () => travel(redo, undo)
-function edit(patch, fit = false) {
-  if (selected < 0) return
+function edit(patch) {
+  if (!selection.length) return false
   const next = structuredClone(p)
-  Object.assign(next.items[selected], patch)
-  return commit(next, selected, fit)
+  selection.forEach((index, i) =>
+    Object.assign(next.items[index], Array.isArray(patch) ? patch[i] : patch),
+  )
+  return commit(next, selection)
 }
-function select(i) {
-  selected = i
-  view?.tool(i, mode)
+function choose(indices) {
+  selection = indices
+  selected = indices.at(-1) ?? -1
+}
+function select(i, add = false) {
+  if (i < 0) choose([])
+  else if (multi || add)
+    choose(selection.includes(i) ? selection.filter((n) => n !== i) : [...selection, i])
+  else choose([i])
+  view?.tool(selection, mode)
   inspector()
+}
+function pressed(btn, active) {
+  btn.classList.toggle('active', active)
+  btn.setAttribute('aria-pressed', String(active))
 }
 function setMode(kind) {
   mode = kind
-  all('[data-mode]').forEach((btn) => btn.classList.toggle('active', btn.dataset.mode === mode))
-  view?.tool(selected, mode)
-  if (mode !== 'select' && selected < 0) toast('Ketuk objek dulu.')
+  all('[data-mode]').forEach((btn) => pressed(btn, btn.dataset.mode === mode))
+  view?.tool(selection, mode)
+  if (mode !== 'select' && selected < 0) toast('Pilih objek di viewport atau Explorer.')
 }
 all('[data-mode]').forEach((btn) => (btn.onclick = () => setMode(btn.dataset.mode)))
-$('#grid').onclick = () => view?.grid($('#grid').classList.toggle('active'))
+function ribbon(tab) {
+  all('[data-ribbon]').forEach((btn) => pressed(btn, btn.dataset.ribbon === tab))
+  all('[data-group]').forEach(
+    (group) => (group.hidden = !group.dataset.group.split(' ').includes(tab)),
+  )
+  $('#tools').hidden = false
+  $('#collapse').setAttribute('aria-expanded', 'true')
+  $('#tools').scrollLeft = 0
+}
+all('[data-ribbon]').forEach((btn) => (btn.onclick = () => ribbon(btn.dataset.ribbon)))
+$('#collapse').onclick = () => {
+  $('#tools').hidden = !$('#tools').hidden
+  $('#collapse').setAttribute('aria-expanded', String(!$('#tools').hidden))
+}
+function saveSettings() {
+  view?.settings(options)
+  view?.grid(options.grid)
+  for (const id of ['#grid', '#gridStatus']) pressed($(id), options.grid)
+  pressed($('#snap'), !!(options.studs || options.degrees))
+  pressed($('#space'), options.local)
+  $('#space span').textContent = options.local ? 'Local' : 'World'
+  $('#snapStatus').textContent =
+    'Snap  ·  ' +
+    (options.studs ? options.studs + ' stud' : 'Bebas') +
+    '  /  ' +
+    (options.degrees ? options.degrees + '°' : 'Bebas')
+  try {
+    localStorage.setItem(optionsKey, JSON.stringify(options))
+  } catch {}
+}
+$('#grid').onclick = $('#gridStatus').onclick = () => {
+  options.grid = !options.grid
+  saveSettings()
+}
+$('#space').onclick = () => {
+  options.local = !options.local
+  saveSettings()
+}
+$('#snap').onclick = $('#snapStatus').onclick = () => {
+  modal(
+    'Snap to Grid',
+    `
+    <label>Move & Scale (stud)<input type="number" min="0" max="512" step="any" id="studs" value="${options.studs}"></label>
+    <label>Rotate (°)<input type="number" min="0" max="360" step="any" id="degrees" value="${options.degrees}"></label>
+    <p>Isi 0 untuk gerakan bebas. Tahan Shift untuk menonaktifkan snap sementara.</p>
+    <button id="setSnap" class="primary">Terapkan</button>`,
+  )
+  $('#setSnap').onclick = () => {
+    const studs = $('#studs').valueAsNumber,
+      degrees = $('#degrees').valueAsNumber
+    if (!(studs >= 0 && studs <= 512 && degrees >= 0 && degrees <= 360))
+      return toast('Gunakan 0–512 stud dan 0–360 derajat.')
+    Object.assign(options, { studs, degrees })
+    saveSettings()
+    dialog.close()
+  }
+}
 $('#zoomout').onclick = () => view?.zoom(1.25)
 $('#zoomin').onclick = () => view?.zoom(0.8)
-$('#home').onclick = $('#compass').onclick = () => view?.home()
+$('#home').onclick = $('#reset').onclick = () => view?.home()
 $('#focus').onclick = () => view?.focus()
-function append(o) {
-  if (commit({ ...p, items: [...p.items, o] }, p.items.length)) {
+$('#viewpoint').onclick = () => {
+  const views = {
+    Depan: [0, 0, -1],
+    Belakang: [0, 0, 1],
+    Atas: [0, 1, 0],
+    Bawah: [0, -1, 0],
+    Kiri: [-1, 0, 0],
+    Kanan: [1, 0, 0],
+  }
+  modal(
+    'Kamera',
+    '<div class="tiles">' +
+      Object.keys(views)
+        .map((label) => `<button data-view="${label}">${icon('box')}${label}</button>`)
+        .join('') +
+      '</div><button id="frame" class="choice">' +
+      icon('scan') +
+      'Lihat semua</button><p>Seret untuk memutar. Gunakan dua jari untuk menggeser dan mencubit untuk zoom. Ketuk sumbu X, Y, atau Z untuk mengubah sudut.</p>',
+  )
+  all('[data-view]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        view?.pointCamera(views[btn.dataset.view])
+        dialog.close()
+      }),
+  )
+  $('#frame').onclick = () => {
+    view?.home()
+    dialog.close()
+  }
+}
+function append(items) {
+  const indices = items.map((_, i) => p.items.length + i)
+  if (commit({ ...p, items: [...p.items, ...items] }, indices)) {
     dialog.close()
     closePanel()
     setMode('translate')
+    ribbon('home')
   }
 }
-$('#copy').onclick = () => {
-  const o = structuredClone(p.items[selected])
-  o.pos[0] += 3
-  append(o)
+$('#copy').onclick = $('#duplicate').onclick = () => {
+  if (!selection.length) return
+  const copies = selection.map((i) => structuredClone(p.items[i]))
+  const step = Math.max(...copies.map((o) => o.size[0]), 3)
+  for (const o of copies) o.pos[0] += step
+  append(copies)
 }
-$('#delete').onclick = () => commit({ ...p, items: p.items.filter((_, i) => i !== selected) })
-$('#add').onclick = () => {
+$('#delete').onclick = $('#remove').onclick = () =>
+  commit({ ...p, items: p.items.filter((_, i) => !selection.includes(i)) })
+$('#multi').onclick = () => {
+  multi = !multi
+  pressed($('#multi'), multi)
+  if (multi) toast('Ketuk beberapa objek untuk memilih atau melepasnya.')
+}
+const every = (key, fallback = false) =>
+  selection.length > 0 && selection.every((i) => p.items[i][key] ?? fallback)
+$('#pin').onclick = () => edit({ anchored: !every('anchored', true) })
+$('#lock').onclick = () => edit({ locked: !every('locked') })
+$('#light').onclick = $('#lighting').onclick = () => commit({ ...p, night: !p.night }, selection)
+$('#paint').onclick = () => {
+  const colors = [
+    '#ffffff',
+    '#d4d7dc',
+    '#a3a2a5',
+    '#636773',
+    '#363841',
+    '#17191e',
+    '#ffb8aa',
+    '#ff8d84',
+    '#ff4e47',
+    '#d6303d',
+    '#913949',
+    '#663f43',
+    '#ffdb98',
+    '#ffad38',
+    '#ff7523',
+    '#c77945',
+    '#88664e',
+    '#694536',
+    '#fff47b',
+    '#b6ee64',
+    '#73ce5a',
+    '#2aab65',
+    '#238462',
+    '#145f5b',
+    '#a0f2fb',
+    '#48d8ec',
+    '#68adff',
+    '#3683fa',
+    '#2952b3',
+    '#183262',
+    '#d5c6ff',
+    '#af84f7',
+    '#8652f0',
+    '#603bd2',
+    '#f770bb',
+    '#b73380',
+  ]
   modal(
-    'Tambah objek',
+    'Color',
+    '<div class="palette">' +
+      colors
+        .map((c) => `<button data-color="${c}" style="background:${c}" title="${c}"></button>`)
+        .join('') +
+      '</div><label>Warna kustom<input id="custom" type="color"></label><button class="primary" id="tint">Terapkan</button>',
+  )
+  $('#custom').value = p.items[selected].color
+  const apply = (color) => {
+    if (edit({ color })) dialog.close()
+  }
+  all('[data-color]').forEach((btn) => (btn.onclick = () => apply(btn.dataset.color)))
+  $('#tint').onclick = () => apply($('#custom').value)
+}
+$('#surface').onclick = () => {
+  modal(
+    'Material',
     '<div class="tiles">' +
-      Object.entries(catalog)
-        .map(([k, v]) => '<button data-add="' + k + '">' + icon(symbols[k]) + v[0] + '</button>')
+      Object.keys(materials)
+        .map((m) => `<button data-material="${m}">${icon('layers')}${m}</button>`)
         .join('') +
       '</div>',
   )
+  all('[data-material]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        if (edit({ material: btn.dataset.material })) dialog.close()
+      }),
+  )
+}
+function insert(toolbox) {
+  const types = Object.keys(catalog).filter((k) => toolbox || catalog[k][2])
+  modal(
+    toolbox ? 'Toolbox' : 'Insert Part',
+    '<div class="tiles">' +
+      types
+        .map((k) => `<button data-add="${k}">${icon(symbols[k])}${catalog[k][0]}</button>`)
+        .join('') +
+      '</div>' +
+      (toolbox
+        ? ''
+        : '<button class="choice" id="allModels">' + icon('blocks') + 'Semua model</button>'),
+  )
+  if (!toolbox) $('#allModels').onclick = () => insert(true)
   all('[data-add]').forEach(
     (btn) =>
       (btn.onclick = () => {
         const type = btn.dataset.add,
-          s = catalog[type][2]
-        const start = p.items.find((o) => o.type === 'spawn')?.pos || [0, 0, 0]
-        append(object(type, [start[0] + 4, start[1] + (s ? s[1] / 2 : 0), start[2] - 2]))
+          height = catalog[type][2]?.[1] || 0
+        append([object(type, view?.placement(height) || [0, height / 2, 0])])
       }),
   )
+}
+$('#add').onclick = () => insert(false)
+$('#mobilebox').onclick = $('#toolbox').onclick = $('#insert').onclick = () => insert(true)
+function templates() {
+  const templates = {
+    empty: 'Kosong',
+    base: 'Baseplate',
+    island: 'Pulau Pinus',
+    obby: 'Obby Pelangi',
+    lava: 'Lava Rush',
+    signal: 'Sinyal Terakhir',
+  }
+  modal(
+    'Template',
+    '<p>Template mengganti isi proyek aktif. Simpan salinan dulu bila perlu.</p><div class="tiles">' +
+      Object.entries(templates)
+        .map(
+          ([k, title], i) =>
+            `<button data-template="${k}">${icon(['file-plus', 'grid-3x3', 'trees', 'blocks', 'mountain', 'moon-star'][i])}${title}</button>`,
+        )
+        .join('') +
+      '</div>',
+  )
+  all('[data-template]').forEach(
+    (btn) =>
+      (btn.onclick = () =>
+        openScene(applyPlan(p, { template: btn.dataset.template, message: '' }))),
+  )
+}
+$('#templates').onclick = templates
+function openScene(project) {
+  if (!commit(project, -1, true)) return
+  choose([])
+  multi = false
+  pressed($('#multi'), false)
+  $('#search').value = $('#propFilter').value = ''
+  $('#branch').setAttribute('aria-expanded', 'true')
+  setMode('select')
+  ribbon('home')
+  panel('explorer')
+  closePanel()
+  dialog.close()
+  view?.home()
 }
 function panel(tab) {
   $('#toast').hidden = true
   document.body.classList.add('open')
+  $('aside').dataset.panel = tab
   $('#ai').hidden = tab !== 'ai'
-  $('#explorer').hidden = tab !== 'explorer'
-  all('[data-tab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tab))
-  if (tab === 'explorer') inspector()
+  $('#explorer').hidden = tab === 'ai'
+  all('[data-tab]').forEach((btn) => pressed(btn, btn.dataset.tab === tab))
+  if (tab !== 'ai') inspector()
 }
 function closePanel() {
   document.body.classList.remove('open')
 }
 all('[data-tab]').forEach((btn) => (btn.onclick = () => panel(btn.dataset.tab)))
-$('#mobilelist').onclick = $('#details').onclick = () => panel('explorer')
-$('#mobileai').onclick = () => panel('ai')
+$('#mobilelist').onclick = $('#showExplorer').onclick = () => panel('explorer')
+$('#mobileprops').onclick =
+  $('#showProps').onclick =
+  $('#details').onclick =
+    () => panel('properties')
+$('#mobileai').onclick = $('#showAI').onclick = () => panel('ai')
 $('#close').onclick = closePanel
 $('#stage').addEventListener('pointerdown', closePanel)
-$('#search').oninput = () => inspector()
+$('#search').oninput = () => {
+  $('#branch').setAttribute('aria-expanded', 'true')
+  inspector()
+}
+$('#branch').onclick = () => {
+  $('#branch').setAttribute(
+    'aria-expanded',
+    String($('#branch').getAttribute('aria-expanded') === 'false'),
+  )
+  inspector()
+}
+const classOf = (o) =>
+  o.type === 'spawn' ? 'SpawnLocation' : catalog[o.type][2] ? 'Part' : 'Model'
 function inspector() {
-  const o = p.items[selected]
+  const o = p.items[selected],
+    many = selection.length > 1
   $('#actions').hidden = !o
-  $('#details span').textContent = o?.name || ''
+  $('#details span').textContent = many ? selection.length + ' objek' : o?.name || ''
+  $('#counts').textContent =
+    p.items.length + ' objek' + (o ? '   ·   ' + selection.length + ' dipilih' : '')
+  $('#count').textContent = p.items.length
+  $('#lighting small').textContent = p.night ? '21:00' : '14:00'
+  all('[data-selection]').forEach((btn) => (btn.disabled = !o))
+  all('[data-single]').forEach((btn) => (btn.disabled = !o || many))
+  all('[data-scene],#test').forEach((btn) => (btn.disabled = !p.items.length))
+  $('#publish').disabled = !p.items.length && !upload
+  pressed($('#pin'), every('anchored', true))
+  pressed($('#lock'), every('locked'))
+  pressed($('#light'), p.night)
+  $('#paint .wheel').style.background = o && !many ? o.color : ''
   if ($('#explorer').hidden) return
   const list = $('#list'),
     pos = list.scrollTop
   list.replaceChildren()
+  list.hidden = $('#branch').getAttribute('aria-expanded') === 'false'
+  const query = $('#search').value.trim().toLowerCase()
   p.items.forEach((item, i) => {
-    if (!item.name.toLowerCase().includes($('#search').value.toLowerCase())) return
+    const search = [
+      item.name,
+      item.type,
+      classOf(item),
+      catalog[item.type][0],
+      item.script ? 'script' : '',
+      item.locked ? 'locked' : '',
+    ]
+    if (!search.join(' ').toLowerCase().includes(query)) return
     const btn = document.createElement('button')
-    btn.innerHTML = icon(symbols[item.type])
-    btn.append(item.name)
-    if (item.script) btn.insertAdjacentHTML('beforeend', icon('code-xml'))
-    if (i === selected) btn.className = 'selected'
-    btn.onclick = () => select(i)
+    btn.innerHTML = icon(symbols[item.type]) + '<span></span>' + (item.locked ? icon('lock') : '')
+    btn.querySelector('span').textContent = item.name
+    btn.title = classOf(item) + ' · ' + item.name
+    btn.classList.toggle('selected', selection.includes(i))
+    btn.setAttribute('aria-pressed', String(selection.includes(i)))
+    btn.onclick = (e) => select(i, e.ctrlKey || e.metaKey || e.shiftKey)
     list.append(btn)
-  })
-  list.scrollTop = pos
-  list.querySelector('.selected')?.scrollIntoView({ block: 'nearest' })
-  const props = $('#properties')
-  if (!o) {
-    props.innerHTML = '<p>Pilih objek untuk mengedit.</p>'
-    icons()
-    return
-  }
-  const uniform = !catalog[o.type][2]
-  props.innerHTML =
-    '<h3>Properti</h3><div class="row"><label style="flex:1">Nama<input id="objname" maxlength="64"></label><label style="width:54px">Warna<input id="color" type="color"></label></div>' +
-    Object.entries({ pos: 'Posisi', rot: 'Rotasi', size: uniform ? 'Skala' : 'Ukuran' })
-      .map(([k, label]) => {
-        const fields = uniform && k === 'size' ? [o.size[0]] : o[k]
-        return (
-          '<label>' +
-          label +
-          (fields.length === 3 ? ' · X Y Z' : '') +
-          '<div class="row">' +
-          fields
-            .map(
-              (n, i) =>
-                '<input aria-label="' +
-                label +
-                ' ' +
-                'XYZ'[i] +
-                '" type="number" step="any" data-field="' +
-                k +
-                '" data-i="' +
-                i +
-                '" value="' +
-                n +
-                '">',
-            )
-            .join('') +
-          '</div></label>'
-        )
-      })
-      .join('') +
-    '<div class="row"><label>Material<select id="material">' +
-    Object.keys(materials)
-      .map((m) => '<option>' + m + '</option>')
-      .join('') +
-    '</select></label><label>Transparansi<input id="alpha" type="number" step=".1" min="0" max="1"></label></div>' +
-    '<div class="row flags"><label><input id="anchored" type="checkbox">Anchored</label><label><input id="collide" type="checkbox">CanCollide</label></div>' +
-    (!uniform
-      ? '<label>Mekanik<select id="behavior"><option value="">' +
-        (o.script && !behaviorOf(o) ? 'Kustom' : 'Tidak ada') +
-        '</option>' +
-        Object.entries(labels)
-          .map(([k, v]) => '<option value="' + k + '">' + v + '</option>')
-          .join('') +
-        '</select></label>'
-      : '') +
-    '<button class="choice" id="script">' +
-    icon('code-xml') +
-    'Skrip Luau' +
-    (o.script ? ' •' : '') +
-    '</button>'
-  $('#material').value = o.material || 'Plastic'
-  $('#material').onchange = (e) => edit({ material: e.target.value })
-  $('#alpha').value = o.transparency || 0
-  $('#alpha').onchange = (e) => edit({ transparency: e.target.valueAsNumber })
-  $('#anchored').checked = o.anchored ?? true
-  $('#collide').checked = o.collide ?? o.type !== 'coin'
-  for (const key of ['anchored', 'collide'])
-    $('#' + key).onchange = (e) => edit({ [key]: e.target.checked })
-  if (!uniform) {
-    $('#behavior').value = behaviorOf(o)
-    if (['gate', 'switch'].includes(behaviorOf(o))) {
-      $('#script').insertAdjacentHTML(
-        'beforebegin',
-        '<label>Saluran<input id="channel" type="number" min="1" max="99"></label>',
-      )
-      $('#channel').value = o.channel || 1
-      $('#channel').onchange = (e) => edit({ channel: e.target.valueAsNumber })
-    }
-    $('#behavior').onchange = (e) => {
-      const script = behaviors[e.target.value] || ''
-      if (o.script && !behaviorOf(o)) {
-        modal(
-          'Ganti skrip?',
-          '<p>Mekanik ini mengganti skrip kustom pada objek.</p><button id="replace" class="primary">Ganti skrip</button>',
-        )
-        $('#replace').onclick = () => {
-          if (edit({ script })) dialog.close()
-        }
-        e.target.value = ''
-      } else edit({ script })
-    }
-  }
-  $('#objname').value = o.name
-  $('#color').value = o.color
-  $('#objname').onchange = (e) => edit({ name: e.target.value.trim() })
-  $('#color').onchange = (e) => edit({ color: e.target.value })
-  all('[data-field]').forEach(
-    (field) =>
-      (field.onchange = () => {
-        const { field: k, i } = field.dataset
-        const v = field.valueAsNumber
-        const arr = [...o[k]]
-        arr[i] = v
-        edit({ [k]: k === 'size' && uniform ? [v, v, v] : arr })
-      }),
-  )
-  $('#script').onclick = () => {
-    modal(
-      'Skrip Luau',
-      '<textarea id="code" rows="16" spellcheck="false" maxlength="20000"></textarea><pre id="output">Output · Skrip berjalan di Roblox.</pre><div class="row"><button id="compile">Cek sintaks</button><button id="keep" class="primary">Simpan</button></div>',
-    )
-    $('#code').value = o.script
-    $('#code').spellcheck = false
-    $('#compile').onclick = () => {
-      const output = $('#output'),
-        button = $('#compile')
-      output.textContent = 'Memeriksa…'
-      button.disabled = true
-      const worker = new LuauCompiler()
-      const timer = setTimeout(() => finish('Pemeriksaan terlalu lama.'), 15000)
-      function finish(text) {
-        clearTimeout(timer)
-        worker.terminate()
-        output.textContent = text
-        button.disabled = false
+    if (item.script) {
+      const child = document.createElement('button')
+      child.className = 'child'
+      child.innerHTML = icon('code-xml') + 'Script'
+      child.onclick = () => {
+        choose([i])
+        view?.tool(selection, mode)
+        inspector()
+        $('#script').click()
       }
-      worker.onmessage = (e) => finish(e.data)
-      worker.onerror = () => finish('Kompiler tidak tersedia di WebView ini.')
-      worker.postMessage($('#code').value)
+      list.append(child)
     }
-    $('#keep').onclick = () => {
-      if (edit({ script: $('#code').value })) dialog.close()
-    }
+  })
+  if (!list.childElementCount)
+    list.innerHTML = p.items.length ? '<p>Tidak ada hasil.</p>' : '<p>Belum ada objek.</p>'
+  list.scrollTop = pos
+  const active = list.querySelector('.selected')
+  if (active && !many && !query && list.clientHeight) active.scrollIntoView({ block: 'nearest' })
+  properties(o, selection, classOf, edit)
+}
+$('#openScript').onclick = () => openScript(p.items[selected], edit)
+$('#checkScripts').onclick = () => {
+  const scripts = p.items.map((o) => o.script)
+  const count = scripts.filter(Boolean).length
+  modal(
+    'Analisis Luau',
+    '<p>' +
+      count +
+      ' skrip · Pemeriksaan sintaks lokal</p><pre id="output"></pre><button id="compile">Periksa lagi</button>',
+  )
+  $('#compile').onclick = () => compile(scripts)
+  if (count) $('#compile').click()
+  else {
+    $('#output').textContent = 'Belum ada skrip. Pilih objek dan buka Luau untuk menambahkan skrip.'
+    $('#compile').hidden = true
   }
-  icons()
+}
+$('#audit').onclick = () => {
+  const report = audit(p)
+  modal(
+    'Audit proyek',
+    '<h3>' + report.parts + ' part · ' + report.scripts + ' skrip</h3><div id="report"></div>',
+  )
+  for (const line of report.warnings.length
+    ? report.warnings
+    : ['Tidak ada peringatan struktural. Tetap uji game di Roblox Studio.']) {
+    const note = document.createElement('p')
+    note.textContent = line
+    $('#report').append(note)
+  }
 }
 async function download(ext, data) {
   if (android) {
@@ -456,8 +538,7 @@ async function download(ext, data) {
 }
 function openProject(text) {
   if (!text.trimStart().startsWith('<')) {
-    commit(validate(JSON.parse(text)), -1, true)
-    dialog.close()
+    openScene(validate(JSON.parse(text)))
     return
   }
   const { project, omitted } = parsePlace(text)
@@ -470,7 +551,7 @@ function openProject(text) {
       ' komponen dilewati. Model diurai menjadi Part. Periksa skrip sebelum publikasi dan simpan file asli.</p><button class="primary" id="importPlace">Buka salinan</button>',
   )
   $('#importPlace').onclick = () => {
-    if (commit(project, -1, true)) dialog.close()
+    openScene(project)
   }
 }
 $('#project').onclick = () => {
@@ -478,7 +559,8 @@ $('#project').onclick = () => {
     'Proyek',
     '<div class="row"><input aria-label="Nama proyek" id="rename" maxlength="64"><button id="renameBtn">Simpan</button></div>' +
       [
-        ['new', 'file-plus', 'Dunia baru'],
+        ['new', 'file-plus', 'Dunia baru kosong'],
+        ['chooseTemplate', 'layout-grid', 'Buka template'],
         ['open', 'folder-open', 'Buka proyek'],
         ['save', 'file-down', 'Unduh proyek'],
         ['export', 'download', 'Ekspor .rbxlx'],
@@ -493,12 +575,10 @@ $('#project').onclick = () => {
   )
   $('#rename').value = p.name
   $('#renameBtn').onclick = () => {
-    if (commit({ ...p, name: $('#rename').value.trim() }, selected)) dialog.close()
+    if (commit({ ...p, name: $('#rename').value.trim() }, selection)) dialog.close()
   }
-  $('#new').onclick = () => {
-    commit(base(), -1, true)
-    dialog.close()
-  }
+  $('#new').onclick = () => openScene(empty())
+  $('#chooseTemplate').onclick = templates
   $('#open').onclick = async () => {
     if (!android) return $('#file').click()
     try {
@@ -522,17 +602,29 @@ $('#project').onclick = () => {
   $('#export').onclick = () => download('rbxlx', rbxlx(p))
   $('#connect').onclick = connectModal
 }
-function play(on) {
-  if (!view) return
+let paused = false
+function pause(on) {
+  paused = on
+  document.body.classList.toggle('paused', on)
+  $('#pause').innerHTML = icon(on ? 'play' : 'pause')
+  $('#pause').title = on ? 'Lanjut' : 'Jeda'
+  view?.pause(on)
+  icons()
+}
+$('#pause').onclick = () => pause(!paused)
+function play(on, here = false) {
+  if (!view || (on && !p.items.length)) return
   closePanel()
   document.body.classList.toggle('run', on)
   playing = on
-  view.play(on)
+  view.play(on, here)
+  pause(false)
   if (on && p.items.some((o) => behaviorOf(o) === 'switch'))
     toast('Injak tombol untuk membuka gerbang.')
   else if (on && !p.items.some(behaviorOf)) toast('Uji gerak · Skrip kustom berjalan di Roblox')
 }
-$('#test').onclick = () => play(true)
+$('#test').onclick = $('#testSpawn').onclick = () => play(true)
+$('#testHere').onclick = () => play(true, true)
 $('#stop').onclick = () => play(false)
 $('#jump').onpointerdown = () => view.jump()
 const joy = $('#joy')
@@ -556,17 +648,39 @@ joy.onlostpointercapture = () => {
   joy.firstElementChild.style.transform = ''
 }
 document.onkeydown = (e) => {
-  if (dialog.open || ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return
+  if (dialog.open || e.target.matches('input,textarea,select') || e.isComposing) return
   if (playing) {
-    if (e.key === 'Escape') play(false)
+    if (e.key === 'Escape' || (e.shiftKey && e.key === 'F5')) {
+      e.preventDefault()
+      play(false)
+    }
     return
   }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+  const key = e.key.toLowerCase(),
+    ctrl = e.ctrlKey || e.metaKey
+  if (ctrl && key === 'a') {
     e.preventDefault()
-    $(e.shiftKey ? '#redo' : '#undo').click()
+    choose(p.items.map((_, i) => i))
+    view?.tool(selection, mode)
+    inspector()
+    return
   }
-  if (e.key === 'Delete' && selected >= 0) $('#delete').click()
+  const shortcut = ctrl
+    ? { z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'copy', l: 'space' }
+    : e.altKey
+      ? { l: 'lock' }
+      : { delete: 'delete', f: 'focus', f5: 'test' }
+  if (shortcut[key]) {
+    e.preventDefault()
+    if (key === 'f' && selected < 0) view?.home()
+    else $('#' + shortcut[key]).click()
+    return
+  }
+  if (!ctrl && !e.altKey && /^[1234]$/.test(key))
+    setMode(['select', 'translate', 'scale', 'rotate'][Number(key) - 1])
   if (e.key === 'Escape') {
+    multi = false
+    pressed($('#multi'), false)
     select(-1)
     closePanel()
   }
@@ -692,7 +806,9 @@ function showEvents(events) {
         )
         if (index < 0) return toast('Objek ini sudah berubah.')
         closePanel()
-        select(index)
+        choose([index])
+        view?.tool(selection, mode)
+        inspector()
         view?.focus()
       }
     } else row.disabled = true
@@ -719,21 +835,19 @@ async function checkRemote(next, previous) {
   const existing = new Set(previous.items.map((o) => o.script))
   const scripts = next.items.map((o) => (existing.has(o.script) ? '' : o.script))
   if (!scripts.some(Boolean)) return ''
-  return new Promise((resolve) => {
-    const worker = new LuauCompiler()
-    function done(message) {
-      clearTimeout(timer)
-      worker.terminate()
-      resolve(message)
-    }
-    const timer = setTimeout(() => done('Batas waktu kompilasi tercapai.'), 15000)
-    worker.onerror = () => done('Kompiler perangkat tidak tersedia.')
-    worker.onmessage = (e) => done(e.data === 'Sintaks Luau valid.' ? '' : e.data)
-    worker.postMessage(scripts)
-  })
+  return checkSyntax(scripts)
 }
 async function sync() {
-  if (!conn || syncing || playing || dialog.open || document.hidden || $('input:focus')) return
+  if (
+    !conn ||
+    syncing ||
+    playing ||
+    view?.editing() ||
+    dialog.open ||
+    document.hidden ||
+    $('input:focus')
+  )
+    return
   const session = conn,
     project = p,
     prompt = pending
@@ -754,11 +868,11 @@ async function sync() {
     showEvents(data.events)
     $('#connection').textContent = 'Terhubung'
     if (data.project) {
-      if (playing || dialog.open || $('input:focus')) return
+      if (playing || view?.editing() || dialog.open || $('input:focus')) return
       const conflict = p !== lastSent
       const next = validate(data.project)
       const error = await checkRemote(next, p)
-      if (conn !== session || playing || dialog.open || $('input:focus')) return
+      if (conn !== session || playing || view?.editing() || dialog.open || $('input:focus')) return
       if (error) {
         message('Edit ditolak. ' + error, 'Xstudio')
         toast('Edit AI ditolak. Periksa Aktivitas AI.')
@@ -927,7 +1041,7 @@ function lastPlace() {
   } catch {}
 }
 function updateLabel() {
-  if (lastPlace()) $('#publish').lastChild.textContent = 'Perbarui'
+  if (lastPlace()) $('#publish span').textContent = 'Perbarui'
 }
 updateLabel()
 async function publishing() {
@@ -1027,6 +1141,7 @@ function showStatus() {
   if ($('#clear'))
     $('#clear').onclick = () => {
       upload = null
+      $('#publish').disabled = !p.items.length
       dialog.close()
     }
   if ($('#retry'))
@@ -1083,6 +1198,9 @@ async function processUpload(snapshot) {
 }
 $('#publish').onclick = publishing
 label()
-sync()
 icons()
+ribbon('home')
+setMode('select')
 refresh(true)
+saveSettings()
+sync()

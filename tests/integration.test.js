@@ -157,3 +157,34 @@ test('MCP stays available across a fresh Node process', async () => {
     session('/api/disconnect', info)
   }
 })
+
+test('empty and baseplate have different semantics and empty projects cannot publish', async () => {
+  const initial = island()
+  const blank = applyPlan(initial, localPlan('dunia kosong', initial))
+  assert.deepEqual(blank, { name: 'Dunia Baru', night: false, items: [] })
+  assert.deepEqual(applyPlan(blank, localPlan('baseplate', blank)), base())
+  assert.equal(audit(blank).parts, 0)
+  assert.doesNotMatch(rbxlx(blank), /class="(Part|SpawnLocation|Model)"/)
+  await assert.rejects(
+    handle('/api/publish', { placeId: '123', confirm: '123', project: blank }, 'abcde', () =>
+      assert.fail('no network call'),
+    ),
+    /kosong/,
+  )
+})
+
+test('PartType tokens match Roblox and locked must be boolean', () => {
+  const types = ['ball', 'block', 'cylinder', 'wedge', 'corner']
+  const p = applyPlan(base(), {
+    message: 'bentuk',
+    template: 'empty',
+    add: types.map((type, i) => ({ type, pos: [i * 6, 0, 0], locked: true })),
+  })
+  const xml = rbxlx(p)
+  assert.deepEqual(
+    [...xml.matchAll(/<token name="shape">(\d+)<\/token>/g)].map((m) => Number(m[1])),
+    [0, 1, 2, 3, 4],
+  )
+  assert.equal(xml.match(/<bool name="Locked">true<\/bool>/g).length, 5)
+  assert.throws(() => applyPlan(p, { message: '', update: [{ index: 0, locked: 'false' }] }))
+})

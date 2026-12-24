@@ -6,13 +6,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pieces, catalog } from './world.js'
 import { rotation } from './project.js'
 
-const cube = new T.BoxGeometry(),
-  sphere = new T.SphereGeometry(0.5, 24, 16)
+import { surfaceDrag } from './drag.js'
+import { primitives, constructionGrid } from './geometry.js'
+
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
 const vec = (...args) => new T.Vector3(...args)
-function makeMesh(parts, round = false) {
+function makeMesh(parts, type) {
   const shapes = parts.map(({ p, s, color, angle }) => {
-    const g = (round ? sphere : cube)
+    const g = (primitives[type] || primitives.block)
       .clone()
       .scale(...s)
       .rotateZ(angle)
@@ -30,7 +31,9 @@ function makeMesh(parts, round = false) {
 
 export function viewer(canvas, { select, change }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
+  // Bound fill rate on high-DPI phones, especially during playtests.
+  const pixelRatio = Math.min(2, window.devicePixelRatio)
+  renderer.setPixelRatio(pixelRatio)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   const scene = new T.Scene(),
@@ -38,13 +41,16 @@ export function viewer(canvas, { select, change }) {
   const gizmo = new TransformControls(camera, canvas)
   scene.add(gizmo.getHelper())
   const orbit = new OrbitControls(camera, canvas)
+  orbit.mouseButtons.RIGHT = T.MOUSE.ROTATE
+  orbit.mouseButtons.MIDDLE = T.MOUSE.PAN
   orbit.minDistance = 2
   orbit.maxDistance = 3000
-  orbit.maxPolarAngle = Math.PI * 0.94
+  orbit.maxPolarAngle = Math.PI
   const light = new T.DirectionalLight(0xfff5e4, 2.05)
   light.position.set(-28, 54, 31)
   light.castShadow = true
-  light.shadow.mapSize.set(1536, 1536)
+  const shadowSize = window.matchMedia('(pointer:coarse)').matches ? 1024 : 1536
+  light.shadow.mapSize.set(shadowSize, shadowSize)
   Object.assign(light.shadow.camera, {
     top: 35,
     bottom: -35,
@@ -58,48 +64,13 @@ export function viewer(canvas, { select, change }) {
   const hemi = new T.HemisphereLight(0xf5fbff, 0xffe1f5, 1.84)
   scene.add(light, hemi)
   const group = new T.Group()
-  const grid = new T.GridHelper(100, 50, 0x626783, 0xf8fcff)
-  grid.material.transparent = true
-  grid.material.opacity = 0.38
-  grid.position.y = 0.09
-  grid.visible = false
+  const grid = constructionGrid()
   scene.add(group, grid)
-  const outline = new T.Box3Helper(new T.Box3(), 0xffffff)
-  outline.material.depthTest = false
+  const outline = new T.Box3Helper(new T.Box3(), 0x008cff)
+  outline.material.depthWrite = false
   outline.renderOrder = 10
   outline.visible = false
   scene.add(outline)
-  const clouds = new T.Group()
-  scene.add(clouds)
-  for (const [x, y, z, s] of [
-    [-36, 12, -24, 1.4],
-    [-7, 19, -48, 1],
-    [20, 10, -34, 1.15],
-    [36, 5, -14, 0.8],
-    [-42, 4, 16, 0.8],
-    [-24, -12, 26, 0.8],
-    [38, -7, 9, 0.84],
-    [15, 18, 39, 1.2],
-    [-26, 20, 32, 1],
-  ]) {
-    const cloud = makeMesh(
-      [
-        [-4, 0, 0, 6, 2, 4],
-        [0, 0.8, 0, 5, 3.6, 5],
-        [4, 0, 0, 4, 2, 3],
-      ].map(([a, b, c, w, h, d]) => ({ p: [a, b, c], s: [w, h, d], angle: 0, color: '#ffffff' })),
-    )
-    cloud.material = new T.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-    })
-    cloud.castShadow = false
-    cloud.position.set(x, y, z)
-    cloud.scale.setScalar(s)
-    clouds.add(cloud)
-  }
   let project,
     index = -1,
     mode = 'select',
@@ -125,6 +96,14 @@ export function viewer(canvas, { select, change }) {
     render()
   }
   function home() {
+    if (!group.children.length) {
+      orbit.target.set(0, 0, 0)
+      camera.position.set(9, 7, 16)
+      orbit.update()
+      autoFit = true
+      render()
+      return
+    }
     const box = new T.Box3().setFromObject(group)
     if (box.isEmpty()) box.setFromCenterAndSize(vec(), vec(16, 10, 16))
     fit(box)
@@ -135,8 +114,9 @@ export function viewer(canvas, { select, change }) {
     if (!w || !h) return
     camera.clearViewOffset()
     camera.aspect = w / h
-    if (!playing && w <= 820 && w < h) camera.setViewOffset(w, h, -29, 0, w, h)
     camera.updateProjectionMatrix()
+    const ratio = Math.min(pixelRatio, Math.sqrt((playing ? 600000 : 1400000) / (w * h)))
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
     renderer.setSize(w, h, false)
     gizmo.setSize(Math.min(1.7, 560 / h))
     if (autoFit && !playing) home()
@@ -151,40 +131,131 @@ export function viewer(canvas, { select, change }) {
   gizmo.addEventListener('dragging-changed', (e) => {
     orbit.enabled = !e.value
   })
+  const readout = document.querySelector('#measure')
+  const round = (n) => Number(n.toFixed(3))
+  function measure(value, unit = 'stud') {
+    readout.hidden = !value
+    if (value)
+      readout.textContent =
+        value
+          .toArray()
+          .slice(0, 3)
+          .map((n, i) => 'XYZ'[i] + ' ' + round(n))
+          .join('   ') +
+        '  ' +
+        unit
+    render()
+  }
+  const pivot = new T.Object3D()
+  scene.add(pivot)
+  let indices = [],
+    snap = { studs: 1, degrees: 15, local: false }
+  const origin = vec()
+  let startMatrix,
+    bypass = false
+  const bounds = () => {
+    const box = new T.Box3()
+    for (const i of indices) box.expandByObject(group.children[i])
+    return box
+  }
+  function settings(next) {
+    snap = next
+    gizmo.setSpace(snap.local ? 'local' : 'world')
+    gizmo.setRotationSnap(bypass || !snap.degrees ? null : T.MathUtils.degToRad(snap.degrees))
+    gizmo.setScaleSnap(
+      bypass || indices.length > 1 || !catalog[project?.items[index]?.type]?.[2]
+        ? null
+        : snap.studs || null,
+    )
+    render()
+  }
+  gizmo.addEventListener('mouseDown', () => {
+    autoFit = false
+    origin.copy(gizmo.object.position)
+    pivot.updateMatrix()
+    startMatrix = pivot.matrix.clone().invert()
+  })
   gizmo.addEventListener('objectChange', () => {
     const mesh = group.children[index]
     if (!mesh) return
-    if (!catalog[project.items[index].type][2]) {
+    const target = gizmo.object
+    if (mode === 'translate') {
+      // Round the displacement, not the absolute center (a 1-stud block rests at Y = 0.5).
+      const delta = target.position.clone().sub(origin)
+      if (!bypass && snap.studs) {
+        if (snap.local) delta.applyQuaternion(target.quaternion.clone().invert())
+        delta.divideScalar(snap.studs).round().multiplyScalar(snap.studs)
+        if (snap.local) delta.applyQuaternion(target.quaternion)
+        target.position.copy(origin).add(delta)
+      }
+      measure(delta)
+    }
+    if (mode === 'rotate')
+      measure(vec(...target.rotation.toArray()).multiplyScalar(180 / Math.PI), '°')
+    if (indices.length > 1) {
+      // Reapply from the saved transforms on every drag event to avoid cumulative drift.
+      if (mode === 'scale') {
+        const axis = Math.max(0, 'XYZ'.indexOf(gizmo.axis))
+        pivot.scale.setScalar(Math.max(0.01, pivot.scale.getComponent(axis)))
+      }
+      pivot.updateMatrix()
+      const delta = pivot.matrix.clone().multiply(startMatrix)
+      for (const i of indices) {
+        const item = project.items[i],
+          m = group.children[i]
+        m.position.fromArray(item.pos).applyMatrix4(delta)
+        m.rotation.copy(rotation(item.rot))
+        m.quaternion.premultiply(pivot.quaternion)
+        m.scale.fromArray(item.size).multiply(pivot.scale)
+      }
+    } else if (!catalog[project.items[index].type][2]) {
       const axis = 'XYZ'.indexOf(gizmo.axis)
       mesh.scale.setScalar(T.MathUtils.clamp(mesh.scale.getComponent(Math.max(axis, 0)), 0.25, 20))
     } else mesh.scale.clampScalar(0.05, 512)
+    if (mode === 'scale')
+      measure(
+        target.scale,
+        indices.length > 1 || !catalog[project.items[index].type][2] ? '×' : 'stud',
+      )
   })
   function sync() {
-    const m = group.children[index]
-    if (!m) return
-    const round = (n) => Number(n.toFixed(3))
-    change({
-      pos: m.position.toArray().map(round),
-      rot: m.rotation
-        .toArray()
-        .slice(0, 3)
-        .map((r) => round((r * 180) / Math.PI)),
-      size: m.scale.toArray().map(round),
+    if (!indices.length) return
+    measure()
+    const updates = indices.map((i) => {
+      const m = group.children[i]
+      return {
+        pos: m.position.toArray().map(round),
+        rot: m.rotation
+          .toArray()
+          .slice(0, 3)
+          .map((r) => round((r * 180) / Math.PI)),
+        size: m.scale.toArray().map(round),
+      }
     })
+    change(updates)
   }
   gizmo.addEventListener('mouseUp', sync)
   canvas.addEventListener('pointercancel', () => {
+    start = null
     if (gizmo.dragging) gizmo.pointerUp(null)
   })
-  function tool(i, kind) {
-    index = i
+  function tool(selection, kind) {
+    drag.cancel()
+    indices = selection
+    index = indices.at(-1) ?? -1
     mode = kind
     gizmo.detach()
-    const mesh = group.children[i]
+    const mesh = group.children[index]
     outline.visible = !!mesh && !playing
     if (mesh && kind !== 'select' && !playing) {
       gizmo.setMode(kind)
-      gizmo.attach(mesh)
+      settings(snap)
+      if (indices.length > 1) {
+        pivot.quaternion.identity()
+        pivot.scale.setScalar(1)
+        bounds().getCenter(pivot.position)
+        gizmo.attach(pivot)
+      } else gizmo.attach(mesh)
     }
     render()
   }
@@ -197,7 +268,7 @@ export function viewer(canvas, { select, change }) {
     }
     group.clear()
     for (const o of p.items) {
-      const mesh = makeMesh(pieces(o), ['ball', 'coin'].includes(o.type))
+      const mesh = makeMesh(pieces(o), o.type)
       if (o.material || o.transparency) {
         mesh.material =
           o.material === 'Neon' ? new T.MeshBasicMaterial({ vertexColors: true }) : material.clone()
@@ -213,34 +284,121 @@ export function viewer(canvas, { select, change }) {
       mesh.position.fromArray(o.pos)
       mesh.scale.fromArray(o.size)
       mesh.rotation.copy(rotation(o.rot))
+      mesh.userData.index = group.children.length
       group.add(mesh)
     }
     canvas.parentElement.classList.toggle('night', p.night)
     light.color.set(p.night ? 0x96b4ff : 0xfff5e4)
     hemi.intensity = p.night ? 0.64 : 1.84
-    clouds.visible = p.name !== 'Obby Pelangi'
-    for (const cloud of clouds.children) cloud.material.opacity = p.night ? 0.12 : 0.72
+    grid.material.uniforms.night.value = p.night
     tool(i, kind)
   }
   const ray = new T.Raycaster()
   let start
+  function cast(e) {
+    const r = canvas.getBoundingClientRect()
+    ray.setFromCamera(
+      new T.Vector2(((e.clientX - r.x) * 2) / r.width - 1, 1 - ((e.clientY - r.y) * 2) / r.height),
+      camera,
+    )
+    return ray.ray
+  }
+  function pick(e) {
+    cast(e)
+    return ray
+      .intersectObjects(group.children, false)
+      .find((h) => !project.items[h.object.userData.index].locked)
+  }
+  const drag = surfaceDrag(canvas, orbit, {
+    pick,
+    cast,
+    getSelection: () =>
+      !playing && mode === 'select' && indices.every((i) => !project.items[i].locked)
+        ? indices.map((i) => group.children[i])
+        : [],
+    step: () => (bypass ? 0 : snap.studs),
+    draw: measure,
+    commit() {
+      start = null
+      autoFit = false
+      sync()
+    },
+  })
   canvas.addEventListener('pointerdown', (e) => {
     start = e.isPrimary && !gizmo.dragging && e.button === 0 ? [e.clientX, e.clientY] : null
   })
   canvas.addEventListener('pointerup', (e) => {
     if (!start || playing || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) return
     start = null
-    const r = canvas.getBoundingClientRect()
-    ray.setFromCamera(
-      new T.Vector2(((e.clientX - r.x) * 2) / r.width - 1, 1 - ((e.clientY - r.y) * 2) / r.height),
-      camera,
-    )
-    const hit = ray.intersectObjects(group.children, false)[0]
-    select(hit ? group.children.indexOf(hit.object) : -1)
+    const hit = pick(e)
+    select(hit ? hit.object.userData.index : -1, e.shiftKey || e.ctrlKey || e.metaKey)
   })
+  function pointCamera(direction) {
+    const distance = camera.position.distanceTo(orbit.target)
+    camera.position.copy(orbit.target).addScaledVector(vec(...direction).normalize(), distance)
+    orbit.update()
+    autoFit = false
+    render()
+  }
+  function aim() {
+    // Place in the center of the current view. Fall back to the grid when the ray misses.
+    group.updateMatrixWorld()
+    camera.updateMatrixWorld()
+    ray.setFromCamera(new T.Vector2(), camera)
+    const hit = ray.intersectObjects(group.children, false)[0]
+    const point =
+      hit?.point ??
+      ray.ray.intersectPlane(new T.Plane(vec(0, 1, 0), 0), vec()) ??
+      orbit.target.clone()
+    if (!hit && point.distanceTo(camera.position) > 3000) point.copy(orbit.target)
+    return point
+  }
+  function placement(height) {
+    const point = aim()
+    if (snap.studs) {
+      for (const k of ['x', 'z']) point[k] = Math.round(point[k] / snap.studs) * snap.studs
+    }
+    // Stack new parts on top, including repeated inserts at the same screen location.
+    const down = new T.Raycaster(vec(point.x, point.y + 1024, point.z), vec(0, -1, 0))
+    const surface = down.intersectObjects(group.children, false)[0]
+    if (surface && surface.point.y >= point.y - 0.001) point.y = surface.point.y
+    point.y += height / 2
+    return point.toArray().map((n) => Number(n.toFixed(3)))
+  }
+  function fly(dt) {
+    if (
+      !keys.size ||
+      gizmo.dragging ||
+      document.querySelector('dialog[open],input:focus,textarea:focus,select:focus')
+    )
+      return
+    const forward = camera.getWorldDirection(vec())
+    const side = vec(1, 0, 0).applyQuaternion(camera.quaternion)
+    const move = forward
+      .multiplyScalar(+keys.has('KeyW') - keys.has('KeyS'))
+      .addScaledVector(side, +keys.has('KeyD') - keys.has('KeyA'))
+    move.y += +keys.has('KeyE') - keys.has('KeyQ')
+    if (!move.lengthSq()) return
+    move.normalize().multiplyScalar(dt * (bypass ? 5 : 20))
+    camera.position.add(move)
+    orbit.target.add(move)
+    autoFit = false
+    orbit.update()
+    render()
+  }
   const axis = document.querySelector('#axis')
   const directions = [vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)]
+  let targets = []
+  axis.onclick = (e) => {
+    const r = axis.getBoundingClientRect()
+    const x = ((e.clientX - r.x) * 168) / r.width,
+      y = ((e.clientY - r.y) * 168) / r.height
+    const hit = targets.find((t) => Math.hypot(t.x - x, t.y - y) < 26)
+    if (hit) pointCamera(directions[hit.i].clone().multiplyScalar(hit.sign).toArray())
+    else home()
+  }
   function updateAxis() {
+    targets = []
     const inv = camera.quaternion.clone().invert()
     const ctx = axis.getContext('2d')
     ctx.clearRect(0, 0, 168, 168)
@@ -256,6 +414,7 @@ export function viewer(canvas, { select, change }) {
     for (const { p, i, sign } of points) {
       const x = 84 + p.x * 57,
         y = 84 - p.y * 57
+      targets.unshift({ x, y, i, sign })
       ctx.fillStyle = ctx.strokeStyle = ['#fb5365', '#23bc79', '#3687ff'][i]
       ctx.lineWidth = 5
       ctx.beginPath()
@@ -287,6 +446,7 @@ export function viewer(canvas, { select, change }) {
   actor.visible = false
   const keys = new Set(),
     stick = vec()
+  let paused = false
   let velocity = 0,
     grounded = false,
     old,
@@ -308,7 +468,10 @@ export function viewer(canvas, { select, change }) {
     for (const trigger of triggers) {
       const { box, action, mesh } = trigger
       if (trigger.open) continue
-      if (!mesh.visible && elapsed >= trigger.showAt) mesh.visible = true
+      if (!mesh.visible && elapsed >= trigger.showAt) {
+        mesh.visible = true
+        render()
+      }
       const touching = inside(box) && at.y <= box.max.y + 0.12 && at.y + 4 >= box.min.y
       if (!touching) {
         trigger.on = false
@@ -316,6 +479,7 @@ export function viewer(canvas, { select, change }) {
       }
       if (trigger.on || !mesh.visible) continue
       trigger.on = true
+      render()
       if (action === 'switch') {
         for (const gate of triggers)
           if (gate.action === 'gate' && gate.channel === trigger.channel) {
@@ -360,36 +524,68 @@ export function viewer(canvas, { select, change }) {
     grounded = false
   }
   function jump() {
-    if (grounded) {
+    if (grounded && !paused) {
       velocity = 24
       grounded = false
     }
   }
   window.addEventListener('keydown', (e) => {
-    if (playing) {
-      keys.add(e.code)
-      if (e.code === 'Space') jump()
+    if (
+      e.target.matches('input,textarea,select') ||
+      document.querySelector('dialog[open]') ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey
+    )
+      return
+    if (e.key === 'Shift' && !bypass) {
+      bypass = true
+      settings(snap)
+    }
+    if (/^Key[WASDQE]$/.test(e.code)) keys.add(e.code)
+    if (playing && e.code === 'Space') {
+      e.preventDefault()
+      jump()
     }
   })
-  window.addEventListener('keyup', (e) => keys.delete(e.code))
-  window.addEventListener('blur', () => {
+  function resetKeys() {
     keys.clear()
     stick.setScalar(0)
+    bypass = false
+    settings(snap)
+  }
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code)
+    if (e.key === 'Shift') {
+      bypass = false
+      settings(snap)
+    }
   })
-  function play(on) {
+  window.addEventListener('blur', resetKeys)
+  function play(on, here) {
     playing = on
+    paused = false
     actor.visible = on
-    tool(index, mode)
+    tool(indices, mode)
     grid.visible = on ? false : document.querySelector('#grid').classList.contains('active')
-    keys.clear()
-    stick.setScalar(0)
+    resetKeys()
     if (on) {
       old = [camera.position.clone(), orbit.target.clone(), autoFit]
       const start = project.items.find((o) => o.type === 'spawn')
-      spawn = start ? vec(...start.pos).add(vec(0, start.size[1] / 2 + 0.1, 0)) : vec(0, 8, 0)
+      spawn = here
+        ? aim().add(vec(0, 1, 0))
+        : start
+          ? vec(...start.pos).add(vec(0, start.size[1] / 2 + 0.1, 0))
+          : vec(0, 8, 0)
       respawn()
       orbit.target.copy(spawn)
-      camera.position.copy(spawn).add(vec(0, 10, 15))
+      const behind = here ? camera.getWorldDirection(vec()).negate() : vec(0, 0, 1)
+      behind.y = 0
+      if (behind.lengthSq() < 1e-6) behind.z = 1
+      camera.position
+        .copy(spawn)
+        .addScaledVector(behind.normalize(), 15)
+        .add(vec(0, 10, 0))
       orbit.enablePan = false
       group.updateMatrixWorld()
       score = elapsed = noticeUntil = 0
@@ -444,7 +640,10 @@ export function viewer(canvas, { select, change }) {
       .multiplyScalar(+keys.has('KeyW') - keys.has('KeyS') - stick.z)
       .addScaledVector(side, +keys.has('KeyD') - keys.has('KeyA') + stick.x)
       .clampLength(0, 1)
-    if (move.lengthSq() > 0) actor.rotation.y = Math.atan2(move.x, move.z)
+    if (move.lengthSq() > 0) {
+      actor.rotation.y = Math.atan2(move.x, move.z)
+      render()
+    }
     const inside = (b) =>
       at.x >= b.min.x - 0.54 &&
       at.x <= b.max.x + 0.54 &&
@@ -476,16 +675,31 @@ export function viewer(canvas, { select, change }) {
   }
   let last = 0
   renderer.setAnimationLoop((time) => {
-    if (playing) {
-      step(Math.min(0.04, (time - last) / 1000))
-      render()
-    }
+    const dt = Math.min(0.04, (time - last) / 1000)
+    // OrbitControls already invalidates the frame when the follow camera moves.
+    // An idle actor still advances the HUD clock without redrawing the entire scene.
+    if (playing && !paused) step(dt)
+    else if (!playing) fly(dt)
     last = time
     if (!dirty) return
     dirty = false
-    if (outline.visible) outline.box.setFromObject(group.children[index]).expandByScalar(0.04)
-    const look = camera.getWorldDirection(vec())
-    for (const c of clouds.children) c.visible = c.position.clone().sub(orbit.target).dot(look) > 5
+    if (outline.visible) {
+      const mesh = group.children[index]
+      if (indices.length === 1) {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+        mesh.updateMatrix()
+        outline.matrixAutoUpdate = false
+        outline.matrix
+          .copy(mesh.matrix)
+          .multiply(new T.Matrix4().makeTranslation(mesh.geometry.boundingBox.getCenter(vec())))
+          .scale(mesh.geometry.boundingBox.getSize(vec()).multiplyScalar(0.504))
+        outline.matrixWorldNeedsUpdate = true
+        outline.box.copy(mesh.geometry.boundingBox)
+      } else {
+        outline.matrixAutoUpdate = true
+        outline.box.copy(bounds()).expandByScalar(0.04)
+      }
+    }
     renderer.render(scene, camera)
     updateAxis()
   })
@@ -496,6 +710,14 @@ export function viewer(canvas, { select, change }) {
     play,
     jump,
     stick,
+    settings,
+    placement,
+    pointCamera,
+    editing: () => drag.active() || gizmo.dragging,
+    pause(value) {
+      paused = value
+      resetKeys()
+    },
     thumbnail() {
       renderer.render(scene, camera)
       const frame = document.createElement('canvas')
@@ -510,7 +732,7 @@ export function viewer(canvas, { select, change }) {
     },
     focus() {
       if (index >= 0) {
-        fit(new T.Box3().setFromObject(group.children[index]))
+        fit(bounds())
         autoFit = false
       } else home()
     },
