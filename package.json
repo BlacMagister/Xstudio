@@ -1,0 +1,36 @@
+{
+  "name": "xstudio",
+  "version": "1.0.0",
+  "description": "Mobile 3D editor with a live MCP bridge and Roblox place export",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server.js",
+    "e2e": "playwright test",
+    "preview": "HOST=0.0.0.0 PORT=3000 node server.js",
+    "examples": "node scripts/examples.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BlacMagister/Xstudio.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/BlacMagister/Xstudio/issues"
+  },
+  "homepage": "https://github.com/BlacMagister/Xstudio#readme",
+  "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "lucide": "^0.544.0",
+    "three": "^0.180.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "prettier": "^3.10.3",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}

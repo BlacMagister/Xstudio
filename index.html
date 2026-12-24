@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#15161d" />
+    <title>Xstudio</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="35" height="35" viewBox="0 0 40 40" fill="none">
+          <defs>
+            <linearGradient id="glow" x2=".6" y2="1">
+              <stop stop-color="#ceafff" />
+              <stop offset=".6" stop-color="#9967ff" />
+              <stop offset="1" stop-color="#7040ed" />
+            </linearGradient>
+          </defs>
+          <path
+            fill="url(#glow)"
+            d="M1 4h11l14 17-6 7zM25 15l-5-6 4-5h13zM1 36h11l6-8-5-6zM21 29l6-7 12 14H27z"
+          />
+          <path fill="#b797ff" d="M28 4h10L12 36H1z" /></svg
+        ><b>Xstudio</b>
+      </div>
+      <span class="divider"></span>
+      <button id="project"><span id="name"></span><i data-lucide="chevron-down"></i></button>
+      <span id="saved" title="Tersimpan di perangkat"
+        ><i data-lucide="hard-drive-download"></i
+      ></span>
+      <div class="spacer"></div>
+      <button id="test" title="Uji jalan"><i data-lucide="play"></i><span>Uji</span></button>
+      <button class="primary" id="publish"><i data-lucide="cloud-upload"></i>Publikasi</button>
+    </header>
+    <main>
+      <section id="stage">
+        <canvas id="scene"></canvas>
+        <div id="history" class="float bar edit">
+          <button id="undo" title="Urungkan"><i data-lucide="undo-2"></i></button>
+          <button id="redo" title="Ulangi"><i data-lucide="redo-2"></i></button>
+          <span class="divider"></span>
+          <button id="grid" title="Kisi"><i data-lucide="grid-3x3"></i></button>
+        </div>
+        <button id="compass" class="edit" title="Atur ulang kamera">
+          <canvas width="168" height="168" id="axis"></canvas>
+        </button>
+        <nav id="tools" class="float edit">
+          <button id="add"><i data-lucide="plus"></i>Tambah</button>
+          <hr />
+          <button data-mode="select" class="active">
+            <i data-lucide="mouse-pointer-2"></i>Pilih
+          </button>
+          <button data-mode="translate"><i data-lucide="move"></i>Geser</button>
+          <button data-mode="rotate"><i data-lucide="rotate-3d"></i>Putar</button>
+          <button data-mode="scale"><i data-lucide="scaling"></i>Skala</button>
+        </nav>
+        <div id="camera" class="float bar edit">
+          <button id="home" title="Lihat semua"><i data-lucide="scan"></i></button>
+          <span class="divider"></span>
+          <button id="zoomout" title="Perkecil"><i data-lucide="minus"></i></button>
+          <button id="zoomin" title="Perbesar"><i data-lucide="plus"></i></button>
+        </div>
+        <div id="actions" class="float bar edit" hidden>
+          <button id="details" title="Properti">
+            <i data-lucide="sliders-horizontal"></i><span></span>
+          </button>
+          <button id="focus" title="Fokus"><i data-lucide="focus"></i></button>
+          <button id="copy" title="Duplikat"><i data-lucide="copy"></i></button>
+          <button id="delete" title="Hapus"><i data-lucide="trash-2"></i></button>
+        </div>
+        <div class="playing">
+          <button id="stop" class="float"><i data-lucide="square"></i>Stop</button>
+          <div id="joy"><span></span></div>
+          <button id="jump"><i data-lucide="arrow-up"></i></button>
+        </div>
+      </section>
+      <aside>
+        <nav class="tabs">
+          <button data-tab="ai" class="active"><i data-lucide="sparkles"></i>Asisten AI</button>
+          <button data-tab="explorer"><i data-lucide="layers"></i>Explorer</button>
+          <button id="close" title="Tutup"><i data-lucide="x"></i></button>
+        </nav>
+        <section id="ai">
+          <div id="conversation">
+            <div id="welcome">
+              <div class="aura"><i data-lucide="sparkles"></i></div>
+              <h1>Mau bikin apa?</h1>
+              <p>Coba templat atau hubungkan AI lewat MCP.</p>
+            </div>
+            <div id="ideas">
+              <button data-prompt="Buat obby pelangi 10 tahap">
+                <i data-lucide="blocks"></i> Buat obby pelangi <i data-lucide="arrow-up-right"></i>
+              </button>
+              <button data-prompt="Buat robot biru">
+                <i data-lucide="bot"></i> Buat robot biru <i data-lucide="arrow-up-right"></i>
+              </button>
+              <button data-prompt="Buat game Sinyal Terakhir">
+                <i data-lucide="moon-star"></i> Buat game Sinyal Terakhir
+                <i data-lucide="arrow-up-right"></i>
+              </button>
+            </div>
+            <div id="messages"></div>
+          </div>
+          <form id="composer">
+            <textarea
+              placeholder="Tulis ide game kamu…"
+              aria-label="Ide game"
+              rows="2"
+              maxlength="2000"
+            ></textarea>
+            <div class="row">
+              <button id="provider" type="button">
+                <i data-lucide="plug"></i><span>Hubungkan MCP</span
+                ><i data-lucide="chevron-down"></i>
+              </button>
+              <div class="spacer"></div>
+              <button id="send" class="primary" title="Kirim">
+                <i data-lucide="arrow-up"></i>
+              </button>
+            </div>
+          </form>
+        </section>
+        <section id="explorer" hidden>
+          <div id="list"></div>
+          <div id="properties"></div>
+        </section>
+      </aside>
+      <nav class="mobilebar">
+        <button id="mobileai">
+          <i data-lucide="sparkles"></i>Tulis ide game kamu…<i data-lucide="arrow-up"></i>
+        </button>
+        <button id="mobilelist" title="Explorer"><i data-lucide="layers"></i></button>
+      </nav>
+    </main>
+    <dialog>
+      <div class="row">
+        <h2></h2>
+        <div class="spacer"></div>
+        <button id="dismiss" title="Tutup"><i data-lucide="x"></i></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

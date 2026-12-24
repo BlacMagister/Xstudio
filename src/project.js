@@ -1,0 +1,208 @@
+import { signal } from './signal.js'
+import { base, island, obby, catalog, object } from './world.js'
+import { Matrix4, Euler, Vector3 } from 'three'
+import { pieces } from './world.js'
+
+function check(ok, msg = 'Format proyek tidak valid.') {
+  if (!ok) throw new Error(msg)
+}
+const validText = (s, max) =>
+  typeof s === 'string' && s.length <= max && !/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(s)
+export function validate(project) {
+  check(validText(project?.name, 64) && project.name.trim() && typeof project.night === 'boolean')
+  check(Object.keys(project).every((k) => ['name', 'items', 'night'].includes(k)))
+  check(Array.isArray(project.items) && project.items.length <= 400, 'Batas 400 objek.')
+  let parts = 0,
+    code = 0
+  for (const o of project.items) {
+    check(
+      typeof o?.type === 'string' &&
+        Object.hasOwn(catalog, o.type) &&
+        validText(o.name, 64) &&
+        o.name.trim(),
+    )
+    check(
+      Object.keys(o).every((k) =>
+        ['name', 'type', 'pos', 'size', 'rot', 'color', 'script'].includes(k),
+      ),
+    )
+    check(typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color))
+    check(validText(o.script, 20000), 'Skrip maksimal 20.000 karakter.')
+    code += o.script.length
+    for (const k of ['pos', 'rot', 'size'])
+      check(
+        Array.isArray(o[k]) &&
+          o[k].length === 3 &&
+          o[k].every((v) => Number.isFinite(v) && Math.abs(v) <= 10000),
+      )
+    check(
+      o.size.every((n) => n >= 0.05 && n <= 512),
+      'Ukuran harus 0,05–512.',
+    )
+    if (!catalog[o.type][2])
+      check(
+        o.size.every((n) => n === o.size[0] && n >= 0.25 && n <= 20),
+        'Skala model harus seragam antara 0,25 dan 20.',
+      )
+    parts += pieces(o).length
+  }
+  check(parts <= 2400 && code <= 120000, 'Proyek terlalu besar.')
+  return project
+}
+
+export function localPlan(text, project) {
+  const q = text.toLowerCase()
+  if (/sinyal|suar/.test(q))
+    return {
+      message:
+        'Dekati merah, kuning, biru lalu kembali ke spawn dalam 25 detik. Mainkan di Roblox.',
+      template: 'signal',
+    }
+  if (/obby|parkour|rintangan/.test(q))
+    return {
+      message: 'Obby pelangi dengan koin dan garis finis.',
+      template: 'obby',
+      steps: Math.max(1, Math.min(60, Number(q.match(/\d+/)?.[0] || 10))),
+    }
+  if (/malam|siang|night|day/.test(q))
+    return { message: 'Waktu diubah.', night: /malam|night/.test(q) }
+  if (/pulau|island/.test(q)) return { message: 'Pulau Pinus siap.', template: 'island' }
+  if (/kosong|baseplate/.test(q))
+    return { message: 'Dunia kosong dengan titik mulai.', template: 'base' }
+  if (/karakter|npc|robot|character/.test(q)) {
+    const color =
+      Object.entries({
+        merah: '#f34045',
+        kuning: '#f1b337',
+        biru: '#3264ef',
+        hijau: '#33ae72',
+        ungu: '#9754ff',
+      }).find(([k]) => q.includes(k))?.[1] || catalog.character[1]
+    return {
+      message: 'Karakter robot ditambahkan.',
+      add: [{ type: 'character', color, pos: [0, 0, 6] }],
+    }
+  }
+  const type =
+    Object.keys(catalog).find(
+      (key) => q.includes(key) || q.includes(catalog[key][0].toLowerCase()),
+    ) || (/pohon/.test(q) ? 'tree' : null)
+  if (type) {
+    const count = Math.max(
+      1,
+      Math.min(30, Number(q.match(/\d+/)?.[0] || (type === 'coin' ? 5 : 1))),
+    )
+    const start = project.items.find((o) => o.type === 'spawn')?.pos || [0, 0, 0]
+    return {
+      message: count + ' ' + catalog[type][0] + ' ditambahkan.',
+      add: Array.from({ length: count }, (_, i) => ({
+        type,
+        pos: [
+          start[0] + (i % 5) * 3 - 1,
+          start[1] + (catalog[type][2] ? 1.6 : 0),
+          start[2] - 3 - Math.floor(i / 5) * 4,
+        ],
+      })),
+    }
+  }
+  return {
+    message:
+      'Mode lokal bisa membuat obby, pulau, atau menambah objek. Hubungkan MCP untuk ide lain.',
+  }
+}
+export function applyPlan(project, plan) {
+  check(validText(plan?.message, 2000), 'Respons AI tidak valid.')
+  check(
+    !Object.keys(plan).some(
+      (k) =>
+        !['message', 'template', 'steps', 'name', 'night', 'add', 'update', 'remove'].includes(k),
+    ),
+    'Perintah AI tidak dikenal.',
+  )
+  let p = structuredClone(project)
+  if (plan.template === 'island') p = island()
+  else if (plan.template === 'signal') p = signal()
+  else if (plan.template === 'base') p = base()
+  else if (plan.template === 'obby') {
+    const n = plan.steps ?? 10
+    check(Number.isInteger(n) && n >= 1 && n <= 60)
+    p = obby(n)
+  } else if (plan.template === 'empty') p = { ...base(), items: [] }
+  else check(!plan.template || plan.template === 'keep')
+  if (plan.name !== undefined) p.name = plan.name
+  if (plan.night !== undefined) p.night = plan.night
+  for (const key of ['add', 'update', 'remove'])
+    check(plan[key] === undefined || (Array.isArray(plan[key]) && plan[key].length <= 400))
+  const validIndex = (i) => Number.isInteger(i) && i >= 0 && i < p.items.length
+  for (const patch of plan.update || []) {
+    const { index, ...attrs } = patch
+    check(validIndex(index))
+    check(
+      Object.keys(attrs).every((k) =>
+        ['name', 'color', 'pos', 'rot', 'size', 'script'].includes(k),
+      ),
+    )
+    Object.assign(p.items[index], attrs)
+  }
+  if (plan.remove) {
+    check(plan.remove.every(validIndex))
+    p.items = p.items.filter((_, i) => !plan.remove.includes(i))
+  }
+  for (const entry of plan.add || []) {
+    const { type, pos, ...attrs } = entry
+    check(typeof type === 'string' && Object.hasOwn(catalog, type))
+    check(Object.keys(attrs).every((k) => ['name', 'color', 'rot', 'size', 'script'].includes(k)))
+    p.items.push(object(type, pos, attrs))
+  }
+  return validate(p)
+}
+
+const escapeXML = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const rad = Math.PI / 180
+export const rotation = (arr) => new Euler(...arr.map((n) => n * rad), 'XYZ')
+export function rbxlx(project) {
+  validate(project)
+  let id = 0
+  const node = (type, name, props = '', children = '') =>
+    `<Item class="${type}" referent="RBX${++id}"><Properties><string name="Name">${escapeXML(name)}</string>${props}</Properties>${children}</Item>`
+  const vec = (arr) => arr.map((n, i) => `<${'XYZ'[i]}>${n}</${'XYZ'[i]}>`).join('')
+  const models = project.items
+    .map((o) => {
+      const root = new Matrix4().makeRotationFromEuler(rotation(o.rot)).setPosition(...o.pos)
+      const script = o.script
+        ? node(
+            'Script',
+            'Script',
+            `<ProtectedString name="Source">${escapeXML(o.script)}</ProtectedString><bool name="Disabled">false</bool>`,
+          )
+        : ''
+      const parts = pieces(o)
+      const single = parts.length === 1
+      const contents = parts
+        .map((part) => {
+          const scale = new Vector3(...o.size)
+          const size = new Vector3(...part.s).multiply(scale)
+          const matrix = root
+            .clone()
+            .multiply(
+              new Matrix4()
+                .makeRotationZ(part.angle)
+                .setPosition(new Vector3(...part.p).multiply(scale)),
+            )
+          const values = matrix.elements
+          const r = Array.from({ length: 9 }, (_, i) => {
+            const row = Math.floor(i / 3),
+              col = i % 3,
+              k = 'R' + row + col
+            return `<${k}>${values[col * 4 + row]}</${k}>`
+          }).join('')
+          const type = o.type === 'spawn' ? 'SpawnLocation' : 'Part'
+          const props = `<bool name="Anchored">true</bool><bool name="CanCollide">${part.solid}</bool><Vector3 name="size">${vec(size.toArray())}</Vector3><CoordinateFrame name="CFrame">${vec(values.slice(12, 15))}${r}</CoordinateFrame><Color3uint8 name="Color3uint8">${0xff000000 + parseInt(part.color.slice(1), 16)}</Color3uint8><token name="shape">${['ball', 'coin'].includes(o.type) ? 0 : 1}</token><token name="TopSurface">0</token><token name="BottomSurface">0</token>`
+          return node(type, single ? o.name : 'Part', props, single ? script : '')
+        })
+        .join('')
+      return single ? contents : node('Model', o.name, '', contents + script)
+    })
+    .join('')
+  return `<roblox version="4"><External>null</External><External>nil</External>${node('Workspace', 'Workspace', '', models)}${node('Lighting', 'Lighting', '<string name="TimeOfDay">' + (project.night ? '21' : '14') + ':00:00</string>')}</roblox>`
+}
