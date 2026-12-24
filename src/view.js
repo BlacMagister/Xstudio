@@ -3,7 +3,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { pieces, catalog } from './world.js'
+import { pieces, catalog, object } from './world.js'
 import { rotation } from './project.js'
 
 import { surfaceDrag } from './drag.js'
@@ -40,6 +40,26 @@ export function viewer(canvas, { select, change }) {
     camera = new T.PerspectiveCamera(38, 1, 0.1, 4000)
   const gizmo = new TransformControls(camera, canvas)
   scene.add(gizmo.getHelper())
+  // Only change visible handles. Keep the larger picking volumes for touch.
+  const handles = gizmo.getHelper().children.find((o) => o.isTransformControlsGizmo)?.gizmo
+  for (const handle of handles?.translate?.children || []) {
+    if (!/^[XYZ]$/.test(handle.name)) continue
+    const axis = 'XYZ'.indexOf(handle.name)
+    const factor = handle.geometry.parameters?.radiusTop === 0 ? 1.16 : 1.85
+    handle.geometry.scale(...[0, 1, 2].map((i) => (i === axis ? 1 : factor)))
+  }
+  for (const handle of handles?.scale?.children || []) {
+    if (
+      !/^[XYZ]$/.test(handle.name) ||
+      !handle.geometry.isBufferGeometry ||
+      handle.geometry.type !== 'BoxGeometry'
+    )
+      continue
+    handle.geometry.computeBoundingBox()
+    const center = handle.geometry.boundingBox.getCenter(vec())
+    handle.geometry.dispose()
+    handle.geometry = new T.SphereGeometry(0.065, 16, 12).translate(...center.toArray())
+  }
   const orbit = new OrbitControls(camera, canvas)
   orbit.mouseButtons.RIGHT = T.MOUSE.ROTATE
   orbit.mouseButtons.MIDDLE = T.MOUSE.PAN
@@ -109,6 +129,40 @@ export function viewer(canvas, { select, change }) {
     fit(box)
     autoFit = true
   }
+  // Render thumbnails on demand with the existing GL context. No asset downloads.
+  const previews = new Map()
+  function preview(type) {
+    if (previews.has(type)) return previews.get(type)
+    const item = object(type, [0, 0, 0]),
+      mesh = makeMesh(pieces(item), type)
+    mesh.scale.fromArray(item.size)
+    const box = new T.Box3().setFromObject(mesh)
+    const target = box.getCenter(vec())
+    const size = box.getSize(vec()).length() * 0.54
+    const lens = new T.OrthographicCamera(-size, size, size, -size, 0.01, 10 * size + 10)
+    lens.position.copy(target).addScaledVector(vec(0.67, 0.55, 1).normalize(), size * 3)
+    lens.lookAt(target)
+    const sample = new T.Scene(),
+      sun = new T.DirectionalLight(0xfff9ea, 2.3)
+    sun.position.set(3, 7, 4)
+    sample.add(mesh, sun, new T.HemisphereLight(0xffffff, 0xb0c2f1, 1.65))
+    const length = Math.min(144, canvas.width, canvas.height)
+    if (length < 1) return ''
+    const viewport = renderer.getViewport(new T.Vector4())
+    renderer.setViewport(0, 0, length / renderer.getPixelRatio(), length / renderer.getPixelRatio())
+    renderer.render(sample, lens)
+    const thumb = document.createElement('canvas')
+    thumb.width = thumb.height = length
+    thumb
+      .getContext('2d')
+      .drawImage(canvas, 0, canvas.height - length, length, length, 0, 0, length, length)
+    renderer.setViewport(viewport)
+    mesh.geometry.dispose()
+    const src = thumb.toDataURL()
+    previews.set(type, src)
+    render()
+    return src
+  }
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
@@ -151,6 +205,7 @@ export function viewer(canvas, { select, change }) {
   let indices = [],
     snap = { studs: 1, degrees: 15, local: false }
   const origin = vec()
+  let centered = false
   let startMatrix,
     bypass = false
   const bounds = () => {
@@ -211,7 +266,22 @@ export function viewer(canvas, { select, change }) {
     } else if (!catalog[project.items[index].type][2]) {
       const axis = 'XYZ'.indexOf(gizmo.axis)
       mesh.scale.setScalar(T.MathUtils.clamp(mesh.scale.getComponent(Math.max(axis, 0)), 0.25, 20))
-    } else mesh.scale.clampScalar(0.05, 512)
+    } else {
+      mesh.scale.clampScalar(0.05, 512)
+      if (mode === 'scale' && /^[XYZ]$/.test(gizmo.axis)) {
+        // Grow from the dragged face and keep the opposite face fixed.
+        const axis = 'XYZ'.indexOf(gizmo.axis)
+        const side = Math.sign(
+          gizmo.pointStart
+            .clone()
+            .applyQuaternion(mesh.quaternion.clone().invert())
+            .getComponent(axis),
+        )
+        const delta = mesh.scale.getComponent(axis) - project.items[index].size[axis]
+        const offset = vec().setComponent(axis, centered ? 0 : (side * delta) / 2)
+        mesh.position.copy(origin).add(offset.applyQuaternion(mesh.quaternion))
+      }
+    }
     if (mode === 'scale')
       measure(
         target.scale,
@@ -331,7 +401,7 @@ export function viewer(canvas, { select, change }) {
     if (!start || playing || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) return
     start = null
     const hit = pick(e)
-    select(hit ? hit.object.userData.index : -1, e.shiftKey || e.ctrlKey || e.metaKey)
+    select(hit ? hit.object.userData.index : -1, e.shiftKey || e.ctrlKey || e.metaKey, e.altKey)
   })
   function pointCamera(direction) {
     const distance = camera.position.distanceTo(orbit.target)
@@ -530,6 +600,7 @@ export function viewer(canvas, { select, change }) {
     }
   }
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Control' || e.key === 'Meta') centered = true
     if (
       e.target.matches('input,textarea,select') ||
       document.querySelector('dialog[open]') ||
@@ -549,12 +620,14 @@ export function viewer(canvas, { select, change }) {
     }
   })
   function resetKeys() {
+    centered = false
     keys.clear()
     stick.setScalar(0)
     bypass = false
     settings(snap)
   }
   window.addEventListener('keyup', (e) => {
+    if (e.key === 'Control' || e.key === 'Meta') centered = false
     keys.delete(e.code)
     if (e.key === 'Shift') {
       bypass = false
@@ -704,6 +777,7 @@ export function viewer(canvas, { select, change }) {
     updateAxis()
   })
   return {
+    preview,
     load,
     home,
     tool,

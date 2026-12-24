@@ -28,3 +28,13 @@ for index, part in parts do
  assert(part.CFrame.Position.X == (index - 1) * 6)
 end
 print("Empty and Shapes OK")
+local place=roblox.deserializePlace(fs.readFile("dist/examples/Hierarchy.rbxlx"))
+local folder=place:GetService("Workspace"):FindFirstChild("Map")
+assert(folder:IsA("Folder"))
+assert(folder:FindFirstChild("Set & A"):FindFirstChildOfClass("Part"))
+local gui=place:GetService("StarterGui"):FindFirstChildOfClass("ScreenGui")
+assert(gui:FindFirstChildOfClass("Frame"))
+local label=gui:FindFirstChildOfClass("TextLabel")
+assert(label.Text=="Label" and math.abs(label.Size.X.Scale-0.36)<1e-5)
+assert(gui:FindFirstChildOfClass("TextButton").Text=="Button")
+print("Hierarchy and GUI OK")

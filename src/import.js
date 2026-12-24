@@ -1,3 +1,4 @@
+import { guiTypes, makeGui } from './gui-data.js'
 import { Euler, Matrix4 } from 'three'
 import { object, coinScript, shapes } from './world.js'
 import { validate } from './project.js'
@@ -24,6 +25,60 @@ export function parsePlace(text) {
   const hour = Number(time.split(':')[0])
   project.night = hour >= 18 || hour < 6
   let omitted = 0
+  const groups = new Map()
+  for (const el of doc.querySelectorAll(
+    'roblox > Item[class="StarterGui"] > Item[class="ScreenGui"] > Item',
+  )) {
+    const kind = el.getAttribute('class')
+    const pos = prop(el, 'Position'),
+      size = prop(el, 'Size')
+    if (
+      !guiTypes.includes(kind) ||
+      [pos, size].some((d) => !d || value(d, 'XO', 0) || value(d, 'YO', 0))
+    ) {
+      omitted++
+      continue
+    }
+    const g = makeGui(kind, 0)
+    function color(name, fallback) {
+      const rgb = prop(el, name)
+      if (!rgb) return fallback
+      return (
+        '#' +
+        ['R', 'G', 'B']
+          .map((k) =>
+            Math.round(255 * value(rgb, k, 0))
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join('')
+      )
+    }
+    Object.assign(g, {
+      name: val(el, 'Name', kind).trim().slice(0, 64) || kind,
+      x: value(pos, 'XS', 0),
+      y: value(pos, 'YS', 0),
+      w: value(size, 'XS', 0),
+      h: value(size, 'YS', 0),
+      bg: color('BackgroundColor3', g.bg),
+      color: color('TextColor3', g.color),
+      alpha: Number(val(el, 'BackgroundTransparency', 0)),
+      text: val(el, 'Text', '').slice(0, 512),
+      font: Number(val(el, 'TextSize', 18)),
+      visible: val(el, 'Visible', 'true') !== 'false',
+    })
+    if ((project.gui?.length || 0) >= 64) {
+      omitted++
+      continue
+    }
+    try {
+      validate({ ...project, gui: [g] })
+    } catch {
+      omitted++
+      continue
+    }
+    ;(project.gui ??= []).push(g)
+  }
   for (const el of root.querySelectorAll('Item')) {
     const kind = el.getAttribute('class')
     if (!['SpawnLocation', 'Part', 'WedgePart', 'CornerWedgePart'].includes(kind)) {
@@ -69,6 +124,18 @@ export function parsePlace(text) {
         Object.keys(materials).find((k) => materials[k] === Number(val(el, 'Material', 256))) ||
         'Plastic',
     }
+    for (let parent = el.parentElement; parent && parent !== root; parent = parent.parentElement) {
+      const kind = parent.getAttribute('class')
+      if (kind !== 'Model' && kind !== 'Folder') continue
+      if (!groups.has(parent))
+        groups.set(parent, {
+          id: groups.size + 1,
+          kind,
+          name: val(parent, 'Name', kind).trim().slice(0, 64) || kind,
+        })
+      ;(opts.path ??= []).unshift(groups.get(parent))
+      if (opts.path.length > 16) throw Error('Maksimal 16 tingkat grup.')
+    }
     const channel = Array.from(el.children).find(
       (c) =>
         c.getAttribute('class') === 'IntValue' &&
@@ -78,7 +145,7 @@ export function parsePlace(text) {
     project.items.push(object(type, pos, opts))
     if (project.items.length > 400) throw Error('Maksimal 400 objek.')
   }
-  if (!project.items.length && root.querySelector('Item'))
+  if (!project.items.length && !project.gui?.length && root.querySelector('Item'))
     throw Error('Tidak ada Part yang didukung.')
   return { project: validate(project), omitted }
 }

@@ -14,3 +14,19 @@ await writeFile(
     items: shapes.map((type, index) => object(type, [index * 6, 0, 0], { locked: true })),
   }),
 )
+const { makeGui } = await import('../src/gui-data.js')
+await writeFile(
+  'dist/examples/Hierarchy.rbxlx',
+  rbxlx({
+    ...empty(),
+    items: [
+      object('block', [0, 0.5, 0], {
+        path: [
+          { id: 1, kind: 'Folder', name: 'Map' },
+          { id: 2, kind: 'Model', name: 'Set & A' },
+        ],
+      }),
+    ],
+    gui: ['Frame', 'TextLabel', 'TextButton'].map(makeGui),
+  }),
+)

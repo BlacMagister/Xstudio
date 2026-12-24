@@ -5,6 +5,12 @@ import { checkSyntax, compile, openScript } from './scripts.js'
 import { properties } from './properties.js'
 import { android, native } from './android.js'
 import './style.css'
+import './studio.css'
+import { duplicate, hierarchy, wrap } from './hierarchy.js'
+import { explorer, folded, groupFields } from './explorer.js'
+import { library, output, reveal } from './docks.js'
+import { screenUI } from './screen-ui.js'
+import { setupTools } from './toolbar.js'
 import { empty, object, catalog } from './world.js'
 import { validate, localPlan, applyPlan, rbxlx } from './project.js'
 import { audit } from './audit.js'
@@ -51,14 +57,23 @@ let p = load(),
   playing = false
 const undo = [],
   redo = []
-let view
+let view,
+  active = null
+const ui = screenUI({
+  get: () => p,
+  choose: () => choose([]),
+  commit,
+  inspect: inspector,
+  properties: () => panel('properties'),
+  selectTool: () => view?.tool([], mode),
+})
 try {
   view = viewer($('#scene'), { select, change: edit })
 } catch {
   toast('WebGL 2 tidak tersedia. Gunakan browser dengan akselerasi grafis.')
 }
 function refresh(fit = false) {
-  $('#name').textContent = p.name
+  $('#name').textContent = $('#windowName').textContent = p.name
   $('#undo').disabled = !undo.length
   $('#redo').disabled = !redo.length
   view?.load(p, selection, mode)
@@ -75,7 +90,7 @@ function save(fit) {
   }
   refresh(fit)
 }
-function commit(next, i = -1, fit = false) {
+function commit(next, i = -1, fit = false, group = null) {
   try {
     validate(next)
   } catch (e) {
@@ -89,6 +104,7 @@ function commit(next, i = -1, fit = false) {
   redo.length = 0
   p = next
   choose(Array.isArray(i) ? i : i < 0 ? [] : [i])
+  active = group
   save(fit)
   return true
 }
@@ -107,19 +123,68 @@ function edit(patch) {
   selection.forEach((index, i) =>
     Object.assign(next.items[index], Array.isArray(patch) ? patch[i] : patch),
   )
-  return commit(next, selection)
+  return commit(next, selection, false, active)
 }
-function choose(indices) {
+function choose(indices, group = null) {
+  ui.reset()
+  active = group
   selection = indices
   selected = indices.at(-1) ?? -1
 }
-function select(i, add = false) {
-  if (i < 0) choose([])
-  else if (multi || add)
-    choose(selection.includes(i) ? selection.filter((n) => n !== i) : [...selection, i])
-  else choose([i])
+function pick(indices, e = {}, group = null) {
+  if (indices.length && (multi || e.ctrlKey || e.metaKey || e.shiftKey)) {
+    const has = indices.every((i) => selection.includes(i))
+    choose(
+      has
+        ? selection.filter((i) => !indices.includes(i))
+        : [...new Set([...selection, ...indices])],
+    )
+  } else choose(indices, group)
   view?.tool(selection, mode)
   inspector()
+}
+function select(i, add = false, individual = false) {
+  const model = !individual && p.items[i]?.path?.find((g) => g.kind === 'Model')
+  if (model) pick(hierarchy(p.items).groups.get(model.id).indices, { ctrlKey: add }, model.id)
+  else pick(i < 0 ? [] : [i], { ctrlKey: add })
+}
+function groupSelection(kind) {
+  if (!selection.length) return
+  const next = wrap(p.items, selection, kind, active)
+  folded.delete(next.id)
+  if (commit({ ...p, items: next.items }, selection, false, next.id)) {
+    multi = false
+    pressed($('#multi'), false)
+    output(kind + ' · ' + selection.length + ' objek')
+  }
+}
+$('#group').onclick = (e) => {
+  if ((e.detail && e.clientX >= e.currentTarget.getBoundingClientRect().right - 12) || e.shiftKey) {
+    modal(
+      'Group',
+      '<button id="asModel" class="choice">' +
+        icon('blocks') +
+        'Group as Model</button><button id="asFolder" class="choice">' +
+        icon('folder') +
+        'Group as Folder</button>',
+    )
+    $('#asModel').onclick = () => {
+      dialog.close()
+      groupSelection('Model')
+    }
+    $('#asFolder').onclick = () => {
+      dialog.close()
+      groupSelection('Folder')
+    }
+  } else groupSelection('Model')
+}
+$('#folder').onclick = () => groupSelection('Folder')
+$('#ungroup').onclick = () => {
+  const id = active ?? p.items[selected]?.path?.at(-1)?.id
+  if (!id) return
+  const indices = hierarchy(p.items).groups.get(id).indices
+  const items = p.items.map((o) => (o.path ? { ...o, path: o.path.filter((g) => g.id !== id) } : o))
+  commit({ ...p, items }, indices)
 }
 function pressed(btn, active) {
   btn.classList.toggle('active', active)
@@ -132,7 +197,32 @@ function setMode(kind) {
   if (mode !== 'select' && selected < 0) toast('Pilih objek di viewport atau Explorer.')
 }
 all('[data-mode]').forEach((btn) => (btn.onclick = () => setMode(btn.dataset.mode)))
+const toolsBar = $('#tools'),
+  scrollTools = $('#scrollTools')
+function checkTools() {
+  const end = toolsBar.scrollLeft + toolsBar.clientWidth >= toolsBar.scrollWidth - 2
+  scrollTools.hidden = toolsBar.hidden || toolsBar.scrollWidth <= $('#strip').clientWidth
+  scrollTools.classList.toggle('reverse', end)
+  scrollTools.title = end ? 'Kembali ke awal' : 'Alat berikutnya'
+}
+toolsBar.onscroll = checkTools
+toolsBar.onwheel = (e) => {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && toolsBar.scrollWidth > toolsBar.clientWidth) {
+    e.preventDefault()
+    toolsBar.scrollLeft += e.deltaY
+  }
+}
+scrollTools.onclick = () =>
+  toolsBar.scrollTo({
+    left: scrollTools.classList.contains('reverse')
+      ? 0
+      : toolsBar.scrollLeft + toolsBar.clientWidth * 0.8,
+    behavior: 'smooth',
+  })
+new ResizeObserver(checkTools).observe($('#strip'))
 function ribbon(tab) {
+  document.body.classList.toggle('uiMode', tab === 'ui')
+
   all('[data-ribbon]').forEach((btn) => pressed(btn, btn.dataset.ribbon === tab))
   all('[data-group]').forEach(
     (group) => (group.hidden = !group.dataset.group.split(' ').includes(tab)),
@@ -140,13 +230,30 @@ function ribbon(tab) {
   $('#tools').hidden = false
   $('#collapse').setAttribute('aria-expanded', 'true')
   $('#tools').scrollLeft = 0
+  checkTools()
+  $('#ribbon .active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
 }
 all('[data-ribbon]').forEach((btn) => (btn.onclick = () => ribbon(btn.dataset.ribbon)))
 $('#collapse').onclick = () => {
   $('#tools').hidden = !$('#tools').hidden
+  checkTools()
   $('#collapse').setAttribute('aria-expanded', String(!$('#tools').hidden))
 }
 function saveSettings() {
+  for (const [k, input, check, fallback] of [
+    ['studs', '#moveStep', '#moveSnap', 1],
+    ['degrees', '#angleStep', '#angleSnap', 15],
+  ]) {
+    $(check).checked = !!options[k]
+    $(input).value = options[k] || Number($(input).value) || fallback
+    $(input).onchange = $(check).onchange = (e) => {
+      if (e.target === $(input)) $(check).checked = true
+      if ($(input).valueAsNumber > 0 && $(input).validity.valid)
+        options[k] = $(check).checked ? $(input).valueAsNumber : 0
+      else $(input).value = options[k] || fallback
+      saveSettings()
+    }
+  }
   view?.settings(options)
   view?.grid(options.grid)
   for (const id of ['#grid', '#gridStatus']) pressed($(id), options.grid)
@@ -234,14 +341,17 @@ function append(items) {
   }
 }
 $('#copy').onclick = $('#duplicate').onclick = () => {
+  if (ui.active) return ui.duplicate()
   if (!selection.length) return
-  const copies = selection.map((i) => structuredClone(p.items[i]))
+  const copies = duplicate(p.items, selection)
   const step = Math.max(...copies.map((o) => o.size[0]), 3)
   for (const o of copies) o.pos[0] += step
   append(copies)
 }
 $('#delete').onclick = $('#remove').onclick = () =>
-  commit({ ...p, items: p.items.filter((_, i) => !selection.includes(i)) })
+  ui.active
+    ? ui.remove()
+    : commit({ ...p, items: p.items.filter((_, i) => !selection.includes(i)) })
 $('#multi').onclick = () => {
   multi = !multi
   pressed($('#multi'), multi)
@@ -335,6 +445,15 @@ function insert(toolbox) {
         ? ''
         : '<button class="choice" id="allModels">' + icon('blocks') + 'Semua model</button>'),
   )
+  for (const btn of all('[data-add]')) {
+    const src = view?.preview(btn.dataset.add)
+    if (src) {
+      const img = new Image()
+      img.alt = ''
+      img.src = src
+      btn.firstChild.replaceWith(img)
+    }
+  }
   if (!toolbox) $('#allModels').onclick = () => insert(true)
   all('[data-add]').forEach(
     (btn) =>
@@ -346,7 +465,12 @@ function insert(toolbox) {
   )
 }
 $('#add').onclick = () => insert(false)
-$('#mobilebox').onclick = $('#toolbox').onclick = $('#insert').onclick = () => insert(true)
+$('#insert').onclick = () => insert(true)
+function addType(type) {
+  const height = catalog[type][2]?.[1] || 0
+  append([object(type, view?.placement(height) || [0, height / 2, 0])])
+}
+library(addType, closePanel, (type) => view?.preview(type))
 function templates() {
   const templates = {
     empty: 'Kosong',
@@ -377,6 +501,7 @@ $('#templates').onclick = templates
 function openScene(project) {
   if (!commit(project, -1, true)) return
   choose([])
+  folded.clear()
   multi = false
   pressed($('#multi'), false)
   $('#search').value = $('#propFilter').value = ''
@@ -389,6 +514,7 @@ function openScene(project) {
   view?.home()
 }
 function panel(tab) {
+  reveal(tab)
   $('#toast').hidden = true
   document.body.classList.add('open')
   $('aside').dataset.panel = tab
@@ -406,7 +532,12 @@ $('#mobileprops').onclick =
   $('#showProps').onclick =
   $('#details').onclick =
     () => panel('properties')
-$('#mobileai').onclick = $('#showAI').onclick = () => panel('ai')
+$('#tabAI').onclick =
+  $('#quickAI').onclick =
+  $('#pluginsAI').onclick =
+  $('#mobileai').onclick =
+  $('#showAI').onclick =
+    () => panel('ai')
 $('#close').onclick = closePanel
 $('#stage').addEventListener('pointerdown', closePanel)
 $('#search').oninput = () => {
@@ -425,63 +556,46 @@ const classOf = (o) =>
 function inspector() {
   const o = p.items[selected],
     many = selection.length > 1
-  $('#actions').hidden = !o
-  $('#details span').textContent = many ? selection.length + ' objek' : o?.name || ''
+  ui.draw()
+  $('#ungroup').disabled = !o?.path?.length
+  $('#actions').hidden = !o && !ui.active
+  $('#actions').classList.toggle('ui', !!ui.active)
+  $('#focus').hidden = !!ui.active
+  $('#details span').textContent = many
+    ? selection.length + ' objek'
+    : o?.name || ui.active?.name || ''
   $('#counts').textContent =
     p.items.length + ' objek' + (o ? '   ·   ' + selection.length + ' dipilih' : '')
   $('#count').textContent = p.items.length
   $('#lighting small').textContent = p.night ? '21:00' : '14:00'
   all('[data-selection]').forEach((btn) => (btn.disabled = !o))
   all('[data-single]').forEach((btn) => (btn.disabled = !o || many))
+  if (ui.active) $('#duplicate').disabled = $('#remove').disabled = false
   all('[data-scene],#test').forEach((btn) => (btn.disabled = !p.items.length))
   $('#publish').disabled = !p.items.length && !upload
+  $('#pause').disabled = $('#stop').disabled = !playing
   pressed($('#pin'), every('anchored', true))
   pressed($('#lock'), every('locked'))
   pressed($('#light'), p.night)
   $('#paint .wheel').style.background = o && !many ? o.color : ''
   if ($('#explorer').hidden) return
-  const list = $('#list'),
-    pos = list.scrollTop
-  list.replaceChildren()
-  list.hidden = $('#branch').getAttribute('aria-expanded') === 'false'
-  const query = $('#search').value.trim().toLowerCase()
-  p.items.forEach((item, i) => {
-    const search = [
-      item.name,
-      item.type,
-      classOf(item),
-      catalog[item.type][0],
-      item.script ? 'script' : '',
-      item.locked ? 'locked' : '',
-    ]
-    if (!search.join(' ').toLowerCase().includes(query)) return
-    const btn = document.createElement('button')
-    btn.innerHTML = icon(symbols[item.type]) + '<span></span>' + (item.locked ? icon('lock') : '')
-    btn.querySelector('span').textContent = item.name
-    btn.title = classOf(item) + ' · ' + item.name
-    btn.classList.toggle('selected', selection.includes(i))
-    btn.setAttribute('aria-pressed', String(selection.includes(i)))
-    btn.onclick = (e) => select(i, e.ctrlKey || e.metaKey || e.shiftKey)
-    list.append(btn)
-    if (item.script) {
-      const child = document.createElement('button')
-      child.className = 'child'
-      child.innerHTML = icon('code-xml') + 'Script'
-      child.onclick = () => {
-        choose([i])
-        view?.tool(selection, mode)
-        inspector()
-        $('#script').click()
-      }
-      list.append(child)
-    }
+  const group = explorer(p.items, selection, active, classOf, pick, (i) => {
+    choose([i])
+    view?.tool(selection, mode)
+    inspector()
+    openScript(p.items[i], edit)
   })
-  if (!list.childElementCount)
-    list.innerHTML = p.items.length ? '<p>Tidak ada hasil.</p>' : '<p>Belum ada objek.</p>'
-  list.scrollTop = pos
-  const active = list.querySelector('.selected')
-  if (active && !many && !query && list.clientHeight) active.scrollIntoView({ block: 'nearest' })
-  properties(o, selection, classOf, edit)
+  if (ui.active) ui.form()
+  else if (group)
+    groupFields(group, (name) =>
+      edit(
+        selection.map((i) => ({
+          path: p.items[i].path.map((g) => (g.id === active ? { ...g, name } : g)),
+        })),
+      ),
+    )
+  else properties(o, selection, classOf, edit)
+  icons()
 }
 $('#openScript').onclick = () => openScript(p.items[selected], edit)
 $('#checkScripts').onclick = () => {
@@ -548,7 +662,7 @@ function openProject(text) {
       project.items.length +
       ' objek · ' +
       omitted +
-      ' komponen dilewati. Model diurai menjadi Part. Periksa skrip sebelum publikasi dan simpan file asli.</p><button class="primary" id="importPlace">Buka salinan</button>',
+      ' komponen dilewati. Model dan Folder berisi Part didukung. Periksa skrip sebelum publikasi dan simpan file asli.</p><button class="primary" id="importPlace">Buka salinan</button>',
   )
   $('#importPlace').onclick = () => {
     openScene(project)
@@ -617,13 +731,22 @@ function play(on, here = false) {
   closePanel()
   document.body.classList.toggle('run', on)
   playing = on
+  $('#test').disabled = $('#testMode').disabled = on
+  $('#stop').disabled = $('#pause').disabled = !on
+  ui.draw()
+  output(
+    on
+      ? (here ? 'Test Here' : 'Test') + ' · ' + p.name + ' · mekanik bawaan saja'
+      : 'Stop · ' + p.name,
+  )
   view.play(on, here)
   pause(false)
   if (on && p.items.some((o) => behaviorOf(o) === 'switch'))
     toast('Injak tombol untuk membuka gerbang.')
   else if (on && !p.items.some(behaviorOf)) toast('Uji gerak · Skrip kustom berjalan di Roblox')
 }
-$('#test').onclick = $('#testSpawn').onclick = () => play(true)
+$('#testSpawn').onclick = () => play(true)
+$('#test').onclick = () => play(true, $('#testMode span').textContent === 'Test Here')
 $('#testHere').onclick = () => play(true, true)
 $('#stop').onclick = () => play(false)
 $('#jump').onpointerdown = () => view.jump()
@@ -658,6 +781,32 @@ document.onkeydown = (e) => {
   }
   const key = e.key.toLowerCase(),
     ctrl = e.ctrlKey || e.metaKey
+  if ((e.shiftKey && e.code === 'Digit2') || (e.altKey && key === 'r')) {
+    e.preventDefault()
+    ribbon('model')
+    const input = $(e.altKey ? '#angleStep' : '#moveStep')
+    if (input.offsetWidth) {
+      input.focus()
+      input.select()
+    } else $('#snap').click()
+    return
+  }
+  if (ctrl && e.shiftKey && key === 'p') {
+    e.preventDefault()
+    panel('properties')
+    $('#propFilter').focus()
+    return
+  }
+  if (ctrl && selection.length && ['r', 't'].includes(key)) {
+    e.preventDefault()
+    const axis = key === 't' ? 0 : 1
+    edit(
+      selection.map((i) => ({
+        rot: p.items[i].rot.map((a, j) => (j === axis ? (a + 90) % 360 : a)),
+      })),
+    )
+    return
+  }
   if (ctrl && key === 'a') {
     e.preventDefault()
     choose(p.items.map((_, i) => i))
@@ -666,7 +815,15 @@ document.onkeydown = (e) => {
     return
   }
   const shortcut = ctrl
-    ? { z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'copy', l: 'space' }
+    ? {
+        z: e.shiftKey ? 'redo' : 'undo',
+        y: 'redo',
+        d: 'copy',
+        l: 'space',
+        g: e.altKey ? 'folder' : 'group',
+        u: 'ungroup',
+        s: 'project',
+      }
     : e.altKey
       ? { l: 'lock' }
       : { delete: 'delete', f: 'focus', f5: 'test' }
@@ -689,7 +846,9 @@ window.xstudioBack = () => {
   if (dialog.open) dialog.close()
   else if (playing) play(false)
   else if (document.body.classList.contains('open')) closePanel()
-  else if (selected >= 0) select(-1)
+  else if (!$('#library').hidden) $('#library').hidden = true
+  else if (!$('#console').hidden) $('#console').hidden = true
+  else if (selected >= 0 || ui.active) select(-1)
   else return false
   return true
 }
@@ -1197,6 +1356,17 @@ async function processUpload(snapshot) {
   }
 }
 $('#publish').onclick = publishing
+setupTools({
+  ribbon,
+  addType,
+  connectModal,
+  append,
+  get: () => p,
+  selection: () => selection,
+  edit,
+  info: toast,
+  place: (h) => view?.placement(h) || [0, h / 2, 0],
+})
 label()
 icons()
 ribbon('home')

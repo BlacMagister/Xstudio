@@ -1,3 +1,5 @@
+import { hierarchy } from './hierarchy.js'
+import { guiTypes, guiXml, makeGui } from './gui-data.js'
 import { materials, lava, behaviors } from './mechanics.js'
 import { signal } from './signal.js'
 import { base, empty, island, obby, catalog, object, pieces, shapes } from './world.js'
@@ -10,8 +12,36 @@ const validText = (s, max) =>
   typeof s === 'string' && s.length <= max && !/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(s)
 export function validate(project) {
   check(validText(project?.name, 64) && project.name.trim() && typeof project.night === 'boolean')
-  check(Object.keys(project).every((k) => ['name', 'items', 'night'].includes(k)))
+  check(Object.keys(project).every((k) => ['name', 'items', 'night', 'gui'].includes(k)))
   check(Array.isArray(project.items) && project.items.length <= 400, 'Batas 400 objek.')
+  if (project.gui !== undefined) {
+    check(Array.isArray(project.gui) && project.gui.length <= 64, 'Maksimal 64 elemen UI.')
+    for (const g of project.gui) {
+      check(
+        guiTypes.includes(g?.kind) &&
+          Object.keys(g).every((k) => Object.hasOwn(makeGui(g.kind, 0), k)),
+      )
+      check(
+        validText(g.name, 64) &&
+          g.name.trim() &&
+          validText(g.text, 512) &&
+          typeof g.visible === 'boolean',
+      )
+      check(['color', 'bg'].every((k) => typeof g[k] === 'string' && /^#[0-9a-f]{6}$/i.test(g[k])))
+      check(
+        ['x', 'y', 'w', 'h', 'alpha'].every(
+          (k) => Number.isFinite(g[k]) && g[k] >= 0 && g[k] <= 1,
+        ) &&
+          g.w >= 0.01 &&
+          g.h >= 0.01 &&
+          Number.isFinite(g.font) &&
+          g.font >= 1 &&
+          g.font <= 100,
+        'Periksa ukuran atau posisi UI.',
+      )
+    }
+  }
+  const containers = new Map()
   let parts = 0,
     code = 0
   for (const o of project.items) {
@@ -37,9 +67,32 @@ export function validate(project) {
           'collide',
           'transparency',
           'channel',
+          'path',
         ].includes(k),
       ),
     )
+    if (o.path !== undefined) {
+      check(Array.isArray(o.path) && o.path.length <= 16, 'Maksimal 16 tingkat grup.')
+      let parent = 0
+      for (const g of o.path) {
+        check(
+          Number.isSafeInteger(g?.id) &&
+            g.id > 0 &&
+            g.id <= 2147483647 &&
+            ['Model', 'Folder'].includes(g.kind) &&
+            validText(g.name, 64) &&
+            g.name.trim() &&
+            Object.keys(g).length === 3,
+        )
+        const identity = JSON.stringify([parent, g.kind, g.name])
+        check(
+          !containers.has(g.id) || containers.get(g.id) === identity,
+          'Hierarki grup tidak valid.',
+        )
+        containers.set(g.id, identity)
+        parent = g.id
+      }
+    }
     if (o.channel !== undefined)
       check(Number.isInteger(o.channel) && o.channel >= 1 && o.channel <= 99, 'Saluran harus 1–99.')
     if (o.material !== undefined)
@@ -237,52 +290,57 @@ export function rbxlx(project) {
   const node = (type, name, props = '', children = '') =>
     `<Item class="${type}" referent="RBX${++id}"><Properties><string name="Name">${escapeXML(name)}</string>${props}</Properties>${children}</Item>`
   const vec = (arr) => arr.map((n, i) => `<${'XYZ'[i]}>${n}</${'XYZ'[i]}>`).join('')
-  const models = project.items
-    .map((o) => {
-      const root = new Matrix4().makeRotationFromEuler(rotation(o.rot)).setPosition(...o.pos)
-      const channel =
-        o.script === behaviors.switch || o.script === behaviors.gate
-          ? node(
-              'IntValue',
-              o.script === behaviors.gate ? 'XstudioGate' : 'XstudioChannel',
-              '<int name="Value">' + (o.channel || 1) + '</int>',
-            )
-          : ''
-      const script = o.script
+  function renderObject(o) {
+    const root = new Matrix4().makeRotationFromEuler(rotation(o.rot)).setPosition(...o.pos)
+    const channel =
+      o.script === behaviors.switch || o.script === behaviors.gate
         ? node(
-            'Script',
-            'Script',
-            `<ProtectedString name="Source">${escapeXML(o.script)}</ProtectedString><bool name="Disabled">false</bool>`,
+            'IntValue',
+            o.script === behaviors.gate ? 'XstudioGate' : 'XstudioChannel',
+            '<int name="Value">' + (o.channel || 1) + '</int>',
           )
         : ''
-      const parts = pieces(o)
-      const single = parts.length === 1
-      const contents = parts
-        .map((part) => {
-          const scale = new Vector3(...o.size)
-          const size = new Vector3(...part.s).multiply(scale)
-          const matrix = root
-            .clone()
-            .multiply(
-              new Matrix4()
-                .makeRotationZ(part.angle)
-                .setPosition(new Vector3(...part.p).multiply(scale)),
-            )
-          const values = matrix.elements
-          const r = Array.from({ length: 9 }, (_, i) => {
-            const row = Math.floor(i / 3),
-              col = i % 3,
-              k = 'R' + row + col
-            return `<${k}>${values[col * 4 + row]}</${k}>`
-          }).join('')
-          const type = o.type === 'spawn' ? 'SpawnLocation' : 'Part'
-          const shape = o.type === 'coin' ? 0 : shapes.includes(o.type) ? shapes.indexOf(o.type) : 1
-          const props = `<bool name="Locked">${o.locked ?? false}</bool><bool name="Anchored">${o.anchored ?? true}</bool><float name="Transparency">${o.transparency ?? 0}</float><token name="Material">${materials[o.material] ?? 256}</token><bool name="CanCollide">${o.collide ?? part.solid}</bool><Vector3 name="size">${vec(size.toArray())}</Vector3><CoordinateFrame name="CFrame">${vec(values.slice(12, 15))}${r}</CoordinateFrame><Color3uint8 name="Color3uint8">${0xff000000 + parseInt(part.color.slice(1), 16)}</Color3uint8><token name="shape">${shape}</token><token name="TopSurface">0</token><token name="BottomSurface">0</token>`
-          return node(type, single ? o.name : 'Part', props, single ? channel + script : '')
-        })
-        .join('')
-      return single ? contents : node('Model', o.name, '', contents + script)
-    })
-    .join('')
-  return `<roblox version="4"><External>null</External><External>nil</External>${node('Workspace', 'Workspace', '', models)}${node('Lighting', 'Lighting', '<string name="TimeOfDay">' + (project.night ? '21' : '14') + ':00:00</string>')}</roblox>`
+    const script = o.script
+      ? node(
+          'Script',
+          'Script',
+          `<ProtectedString name="Source">${escapeXML(o.script)}</ProtectedString><bool name="Disabled">false</bool>`,
+        )
+      : ''
+    const parts = pieces(o)
+    const single = parts.length === 1
+    const contents = parts
+      .map((part) => {
+        const scale = new Vector3(...o.size)
+        const size = new Vector3(...part.s).multiply(scale)
+        const matrix = root
+          .clone()
+          .multiply(
+            new Matrix4()
+              .makeRotationZ(part.angle)
+              .setPosition(new Vector3(...part.p).multiply(scale)),
+          )
+        const values = matrix.elements
+        const r = Array.from({ length: 9 }, (_, i) => {
+          const row = Math.floor(i / 3),
+            col = i % 3,
+            k = 'R' + row + col
+          return `<${k}>${values[col * 4 + row]}</${k}>`
+        }).join('')
+        const type = o.type === 'spawn' ? 'SpawnLocation' : 'Part'
+        const shape = o.type === 'coin' ? 0 : shapes.includes(o.type) ? shapes.indexOf(o.type) : 1
+        const props = `<bool name="Locked">${o.locked ?? false}</bool><bool name="Anchored">${o.anchored ?? true}</bool><float name="Transparency">${o.transparency ?? 0}</float><token name="Material">${materials[o.material] ?? 256}</token><bool name="CanCollide">${o.collide ?? part.solid}</bool><Vector3 name="size">${vec(size.toArray())}</Vector3><CoordinateFrame name="CFrame">${vec(values.slice(12, 15))}${r}</CoordinateFrame><Color3uint8 name="Color3uint8">${0xff000000 + parseInt(part.color.slice(1), 16)}</Color3uint8><token name="shape">${shape}</token><token name="TopSurface">0</token><token name="BottomSurface">0</token>`
+        return node(type, single ? o.name : 'Part', props, single ? channel + script : '')
+      })
+      .join('')
+    return single ? contents : node('Model', o.name, '', contents + script)
+  }
+  const renderTree = (entries) =>
+    entries
+      .map((n) =>
+        n.item ? renderObject(n.item) : node(n.kind, n.name, '', renderTree(n.children)),
+      )
+      .join('')
+  const models = renderTree(hierarchy(project.items).roots)
+  return `<roblox version="4"><External>null</External><External>nil</External>${node('Workspace', 'Workspace', '', models)}${node('Lighting', 'Lighting', '<string name="TimeOfDay">' + (project.night ? '21' : '14') + ':00:00</string>')}${guiXml(project.gui, node, escapeXML)}</roblox>`
 }

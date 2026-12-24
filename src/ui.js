@@ -1,5 +1,25 @@
 import {
   createIcons,
+  Earth,
+  Video,
+  Users,
+  Lightbulb,
+  MonitorSmartphone,
+  SquareTerminal,
+  PersonStanding,
+  PanelsTopLeft,
+  ScrollText,
+  PackageOpen,
+  Orbit,
+  Group,
+  Ungroup,
+  Hammer,
+  Folder,
+  Type,
+  RectangleHorizontal,
+  Eye,
+  PanelRight,
+  RotateCw,
   Cylinder,
   TriangleRight,
   Pyramid,
@@ -63,6 +83,26 @@ import {
 const icons = () => {
   createIcons({
     icons: {
+      Earth,
+      Video,
+      Users,
+      Lightbulb,
+      MonitorSmartphone,
+      SquareTerminal,
+      PersonStanding,
+      PanelsTopLeft,
+      ScrollText,
+      PackageOpen,
+      Orbit,
+      Group,
+      Ungroup,
+      Hammer,
+      Folder,
+      Type,
+      RectangleHorizontal,
+      Eye,
+      PanelRight,
+      RotateCw,
       Cylinder,
       TriangleRight,
       Pyramid,
@@ -148,11 +188,47 @@ const $ = (q) => document.querySelector(q)
 const all = (q) => [...document.querySelectorAll(q)]
 const icon = (name) => '<i data-lucide="' + name + '"></i>'
 const dialog = $('dialog')
+const menuAnchors = {
+  Edit: '#editMenu',
+  View: '#viewMenu',
+  Window: '#windows',
+  Character: '#character',
+  Playtest: '#testMode',
+  Proyek: '#project',
+  'Insert Part': '#add',
+  Color: '#paint',
+  Material: '#surface',
+  Group: '#group',
+}
+function alignMenu() {
+  const button = $(dialog.dataset.anchor)
+  if (!button?.offsetWidth) return
+  const rect = button.getBoundingClientRect()
+  dialog.style.left = Math.max(4, Math.min(innerWidth - dialog.offsetWidth - 4, rect.left)) + 'px'
+  dialog.style.top =
+    Math.max(2, Math.min(innerHeight - dialog.offsetHeight - 3, rect.bottom + 2)) + 'px'
+}
+window.addEventListener('resize', () => {
+  if (dialog.open && dialog.dataset.anchor) alignMenu()
+})
+dialog.addEventListener('click', (e) => {
+  if (!dialog.dataset.anchor || e.target !== dialog) return
+  const r = dialog.getBoundingClientRect()
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+    dialog.close()
+})
 function modal(title, html) {
   $('h2').textContent = title
   $('#body').innerHTML = html + '<p class="error" role="alert"></p>'
   icons()
+  const anchor = menuAnchors[title]
+  delete dialog.dataset.anchor
+  dialog.style.removeProperty('left')
+  dialog.style.removeProperty('top')
+  if (anchor && $(anchor).offsetWidth) dialog.dataset.anchor = anchor
   dialog.showModal()
+  if (dialog.dataset.anchor) alignMenu()
+  dialog.scrollTop = 0
 }
 $('#dismiss').onclick = () => dialog.close()
 dialog.onclose = () => {

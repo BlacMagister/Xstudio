@@ -1,8 +1,10 @@
 # Xstudio Android
 
-**[Unduh Xstudio 0.2.0 Preview](downloads/preview/Xstudio-0.2.0-preview.apk)** · [SHA-256](downloads/preview/Xstudio-0.2.0-preview.apk.sha256) · [Analisis dan panduan](ANALISIS-STUDIO.md)
+**[Unduh Xstudio 0.3.0 Preview](downloads/preview/Xstudio-0.3.0-preview.apk)** · [SHA-256](downloads/preview/Xstudio-0.3.0-preview.apk.sha256) · [Analisis dan panduan](ANALISIS-STUDIO.md)
 
-Preview dipasang berdampingan dengan aplikasi lama dan memiliki data sendiri. Untuk memindahkan proyek, unduh salinan .xstudio dari aplikasi lama dan buka lewat menu nama proyek di Preview. [APK rilis 0.1.0](downloads/Xstudio.apk) tetap tersedia dengan tanda tangan aslinya.
+Versi ini bisa dipasang langsung di atas Preview 0.2.0. Preview dipasang berdampingan dengan rilis 0.1.0 dan memiliki data sendiri. Untuk memindahkan proyek, unduh salinan .xstudio dari aplikasi lama dan buka lewat menu nama proyek di Preview. [APK rilis 0.1.0](downloads/Xstudio.apk) tetap tersedia dengan tanda tangan aslinya.
+
+![Editor Xstudio dalam posisi mendatar](docs/preview/landscape.png)
 
 <img alt="Workspace kosong" src="docs/preview/blank.png" width="180"> <img alt="Move dan Part" src="docs/preview/edit.png" width="180"> <img alt="Properties" src="docs/preview/properties.png" width="180"> <img alt="Pemeriksaan Luau" src="docs/preview/script.png" width="180">
 
@@ -14,12 +16,15 @@ Editor 3D untuk layar sentuh dengan konektor MCP, skrip Luau dan ekspor proyek R
 
 Saat pertama kali dibuka, **Dunia Baru** berisi nol objek. Grid hanya panduan editor. Pilih **View → Grid** untuk menyembunyikannya. Xstudio membuka kembali proyek tersimpan pada penggunaan berikutnya. Ketuk nama proyek untuk memulai dunia kosong atau memilih template seperti Baseplate.
 
+- Putar HP mendatar untuk melihat **Explorer** dan **Properties** bersamaan. Seret garis pembatas panel untuk mengubah ukuran. Di HP tegak, buka panel dari baris bawah.
 - Ketuk **Home → Part** untuk mulai membangun. Geser baris alat ke samping untuk melihat alat lainnya. Ketuk **Toolbox** untuk memilih model lokal.
 - Seret area kosong untuk memutar kamera, cubit untuk zoom, geser dua jari untuk menggeser kamera. Ketuk sumbu di kanan atas untuk mengubah sudut kamera.
 - Pilih objek lewat viewport atau **Explorer**. Gunakan **Move**, **Scale**, **Rotate** atau ubah angka melalui **Properties**. Atur langkah dalam stud dan derajat lewat **Model → Snap**.
 - Ketuk **Asisten AI** untuk mencoba “buat Lava Rush”, “buat robot biru”, “buat obby 12 tahap” atau “buat game Sinyal Terakhir”. Mode lokal mencocokkan kata kunci dan menjalankan template. Untuk permintaan bebas, gunakan MCP.
-- Tombol Uji memberi pratinjau gerak dan lompatan dengan tabrakan sederhana. Jalankan skrip dan uji fisika sebenarnya di Roblox.
-- Nama proyek membuka menu impor dan ekspor. Proyek terakhir disimpan di browser ini. Unduh file `.xstudio` untuk cadangan dan `.rbxlx` untuk Roblox. Impor .rbxlx mendukung Part dan SpawnLocation di Workspace serta satu Script aktif per Part. Model menjadi Part terpisah. Impor mungkin menghilangkan properti dan class lain. Pertahankan berkas asli.
+- Gunakan **Model → Multi** untuk memilih beberapa objek, kemudian ketuk **Group** atau **Folder**. Pilih grup di Explorer untuk mengganti namanya. **Ungroup** melepaskan satu tingkat pengelompokan.
+- Buka **UI** untuk menambahkan Frame, TextLabel atau TextButton. Seret elemen atau gagang sudut, lalu sesuaikan warna, teks dan posisi di Properties. **Device** mengubah rasio pratinjau.
+- Tombol **Test** memberi pratinjau gerak dan lompatan dengan tabrakan sederhana. Jalankan skrip dan uji fisika sebenarnya di Roblox.
+- Nama proyek membuka menu impor dan ekspor. Proyek terakhir disimpan di browser ini. Unduh file `.xstudio` untuk cadangan dan `.rbxlx` untuk Roblox. Impor .rbxlx mendukung Part dan SpawnLocation di Workspace serta satu Script aktif per Part. Impor menjaga susunan Model dan Folder yang berisi Part serta elemen UI sederhana di StarterGui. Impor mungkin menghilangkan properti dan class lain. Pertahankan berkas asli.
 - **Sinyal Terakhir** meminta pemain mendekati tiga suar berurutan lalu kembali ke spawn dalam 25 detik. Jangan ubah nama Suar 1–3 tanpa memperbarui skrip pada Spawn.
 
 - **Lava Rush** memakai tombol, gerbang, checkpoint, lava, pelontar, koin dan finis. Pilih balok di Explorer, atur Mekanik, lalu samakan saluran tombol dan gerbang. Uji lokal mengenali skrip bawaan. Skrip Luau kustom bisa dicek sintaksnya lewat editor dan berjalan di Roblox.

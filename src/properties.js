@@ -27,9 +27,9 @@ export function properties(o, selection, classOf, edit) {
     : o
       ? classOf(o) + ' · ' + o.name
       : ''
-  $('#filterRow').hidden = !o || many
+  $('#filterRow').hidden = many
   if (!o) {
-    props.innerHTML = '<p>Pilih objek untuk melihat propertinya.</p>'
+    props.replaceChildren()
     icons()
     return
   }
@@ -100,9 +100,14 @@ export function properties(o, selection, classOf, edit) {
           '</select>',
       )
   props.innerHTML =
-    group('Data', field('Name', '<input id="objname" maxlength="64">', 'nama')) +
-    group('Transform', transform) +
     group('Appearance', appearance) +
+    group(
+      'Data',
+      field('ClassName', '<span>' + classOf(o) + '</span>') +
+        field('Name', '<input id="objname" maxlength="64">', 'nama') +
+        field('Parent', '<span id="parentName"></span>'),
+    ) +
+    group('Transform', transform) +
     group(
       'Behavior',
       physics +
@@ -152,6 +157,7 @@ export function properties(o, selection, classOf, edit) {
       } else edit({ script })
     }
   }
+  $('#parentName').textContent = o.path?.at(-1)?.name || 'Workspace'
   $('#objname').value = o.name
   $('#color').value = o.color
   $('#objname').onchange = (e) => edit({ name: e.target.value.trim() })
