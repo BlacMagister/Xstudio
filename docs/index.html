@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#100f18" />
+    <meta
+      name="description"
+      content="Unduh Xstudio untuk Android. Bangun dunia 3D dan edit game Roblox dari HP."
+    />
+    <title>Xstudio — Editor game untuk Android</title>
+    <link rel="icon" href="icon.png" />
+    <style>
+      @font-face {
+        font-family: Jakarta;
+        src: url(jakarta.woff2);
+        font-weight: 200 800;
+        font-display: swap;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #faf9ff;
+        background: #100f18;
+        font:
+          600 16px Jakarta,
+          sans-serif;
+      }
+      body:before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: radial-gradient(ellipse at 73% 48%, #382659 0%, #201934 24%, transparent 53%);
+      }
+      header,
+      main,
+      footer {
+        width: min(1130px, 90%);
+        margin: auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      header {
+        height: 92px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        font-size: 24px;
+        letter-spacing: -1.1px;
+        font-weight: 800;
+      }
+      .logo img {
+        width: 43px;
+        border-radius: 14px;
+      }
+      a,
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: inherit;
+        gap: 10px;
+        font: inherit;
+        text-decoration: none;
+        border: 0;
+        cursor: pointer;
+      }
+      a:hover,
+      button:hover {
+        filter: brightness(1.2);
+      }
+      .github {
+        color: #e1dfef;
+        font-size: 14px;
+      }
+      svg {
+        width: 21px;
+        height: 21px;
+        fill: currentColor;
+        flex-shrink: 0;
+      }
+      main {
+        min-height: calc(100svh - 158px);
+        padding: 24px 0 52px;
+      }
+      .left {
+        max-width: 58%;
+        position: relative;
+        z-index: 1;
+      }
+      .version {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        color: #c5b8fa;
+      }
+      .version:before {
+        content: '';
+        background: #a77aff;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        box-shadow: 0 0 0 5px #aa80ff15;
+      }
+      h1 {
+        font-weight: 800;
+        font-size: clamp(50px, 5.7vw, 80px);
+        line-height: 1.09;
+        letter-spacing: -0.052em;
+        word-spacing: 0.07em;
+        margin: 25px 0;
+      }
+      em {
+        font-style: normal;
+        color: #ad8dff;
+      }
+      p {
+        font-size: 18px;
+        font-weight: 500;
+        line-height: 1.65;
+        max-width: 405px;
+        color: #bbb8c9;
+        margin: 0 auto 0 0;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin: 34px 0 15px;
+      }
+      .buttons a {
+        padding: 0 23px;
+        height: 56px;
+        border: 1px solid #ffffff24;
+        background: #ffffff07;
+        border-radius: 16px;
+        font-weight: 700;
+      }
+      a.download {
+        background: linear-gradient(120deg, #9364ff, #7440f4);
+        box-shadow: 0 5px 27px #7d48ff35;
+        border-color: #ab92ff55;
+      }
+      small,
+      footer {
+        font-size: 13px;
+        color: #aaa6bb;
+        font-weight: 500;
+      }
+      figure {
+        position: relative;
+        margin: 0;
+        width: 46%;
+        display: grid;
+        justify-items: center;
+        isolation: isolate;
+      }
+      figure:before,
+      figure:after {
+        content: '';
+        position: absolute;
+        pointer-events: none;
+        inset: 0 -4% 9%;
+        z-index: -1;
+      }
+      figure:before {
+        background: radial-gradient(#a799fa3d 1px, transparent 1.4px) center/23px 23px;
+        mask-image: radial-gradient(ellipse, black 30%, transparent 74%);
+      }
+      figure:after {
+        border-radius: 50%;
+        border: 1px solid #b79aff35;
+        transform: rotate(-28deg) scale(1, 0.6);
+      }
+      .phone {
+        width: clamp(246px, 32vh, 340px);
+        aspect-ratio: 412/850;
+        border-radius: 34px;
+        overflow: hidden;
+        box-shadow:
+          0 0 0 6px #15131f,
+          0 0 0 7px #706485,
+          0 20px 55px #0008;
+      }
+      .phone img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 31px;
+      }
+      nav button {
+        height: 40px;
+        background: transparent;
+        border-radius: 12px;
+        color: #b9b3ce;
+        font-size: 14px;
+        font-weight: 650;
+        padding: 0 14px;
+      }
+      nav button[aria-pressed='true'] {
+        background: #a378ff24;
+        color: #ccb6ff;
+      }
+      footer {
+        border-top: 1px solid #ffffff14;
+        padding: 20px 0;
+        gap: 16px;
+      }
+      footer a {
+        white-space: nowrap;
+      }
+      @media (max-width: 780px) {
+        body:before {
+          background: radial-gradient(ellipse at 50% 85%, #35255a, transparent 60%);
+        }
+        header {
+          height: 74px;
+        }
+        .logo {
+          font-size: 21px;
+        }
+        .logo img {
+          width: 37px;
+        }
+        main {
+          flex-direction: column;
+          gap: 46px;
+          padding: 40px 0 26px;
+        }
+        .left {
+          text-align: center;
+          max-width: 100%;
+        }
+        h1 {
+          font-size: clamp(42px, 10.5vw, 68px);
+          margin: 16px 0;
+        }
+        p {
+          font-size: 16px;
+          margin: auto;
+          max-width: 335px;
+        }
+        .buttons {
+          justify-content: center;
+          margin: 24px 0 12px;
+          gap: 9px;
+        }
+        .buttons a {
+          padding: 0 16px;
+          height: 51px;
+          font-size: 14px;
+        }
+        figure {
+          width: 100%;
+        }
+        .phone {
+          width: min(68vw, 310px);
+        }
+        figure:after {
+          inset: 0 0 9%;
+        }
+        footer {
+          font-size: 11px;
+        }
+        .version,
+        small {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo"><img alt="" src="icon.png" />Xstudio</div>
+      <a class="github" href="https://github.com/BlacMagister/Xstudio"
+        ><svg viewBox="0 0 24 24">
+          <path
+            d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1-.8.1-.8.1-.8 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1a2.6 2.6 0 0 1 .8-1.6C7.4 17 4.7 16 4.7 11.4c0-1.3.4-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0C17.5 4.7 18.5 5 18.5 5c.7 1.7.3 2.9.2 3.2.7.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"
+          /></svg
+        >GitHub</a
+      >
+    </header>
+    <main>
+      <section class="left">
+        <div class="version">Android &nbsp;·&nbsp; v0.1.0</div>
+        <h1>Bikin game<br />Roblox <em>dari HP.</em></h1>
+        <p>Rancang dunia 3D, hubungkan AI lewat MCP, dan uji permainanmu di Xstudio.</p>
+        <div class="buttons">
+          <a
+            class="download"
+            href="https://github.com/BlacMagister/Xstudio/releases/latest/download/Xstudio.apk"
+            ><svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"
+                stroke="currentColor"
+                fill="none"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              /></svg
+            >Unduh APK</a
+          >
+          <a href="studio/"
+            >Coba di web
+            <svg viewBox="0 0 24 24" style="width: 16px; height: 16px" aria-hidden="true">
+              <path
+                d="M5 19 19 5M5 5h14v14"
+                stroke="currentColor"
+                fill="none"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              /></svg
+          ></a>
+        </div>
+        <small>Android 8+ &nbsp;·&nbsp; 4 MB &nbsp;·&nbsp; WebView terbaru</small>
+      </section>
+      <figure aria-label="Pratinjau Xstudio dalam simulasi HP">
+        <div class="phone"><img id="preview" alt="Editor 3D Xstudio" src="editor.png" /></div>
+        <nav aria-label="Pilih pratinjau">
+          <button aria-pressed="true" data-name="editor">Editor</button>
+          <button aria-pressed="false" data-name="aktivitas">Aktivitas AI</button>
+          <button aria-pressed="false" data-name="main">Main</button>
+        </nav>
+      </figure>
+    </main>
+    <footer>
+      <span>Proyek independen. Tidak berafiliasi dengan Roblox.</span
+      ><a href="https://github.com/BlacMagister/Xstudio/releases"
+        >Semua rilis
+        <svg viewBox="0 0 24 24" style="width: 16px; height: 16px" aria-hidden="true">
+          <path
+            d="M5 19 19 5M5 5h14v14"
+            stroke="currentColor"
+            fill="none"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          /></svg
+      ></a>
+    </footer>
+    <script>
+      const buttons = document.querySelectorAll('nav button')
+      for (const button of buttons)
+        button.onclick = () => {
+          for (const other of buttons) other.setAttribute('aria-pressed', String(other === button))
+          const preview = document.querySelector('#preview')
+          preview.src = button.dataset.name + '.png'
+          preview.alt = 'Pratinjau ' + button.textContent + ' di Xstudio'
+        }
+    </script>
+  </body>
+</html>

@@ -13,20 +13,13 @@
   <body>
     <header>
       <div class="brand">
-        <svg width="35" height="35" viewBox="0 0 40 40" fill="none">
-          <defs>
-            <linearGradient id="glow" x2=".6" y2="1">
-              <stop stop-color="#ceafff" />
-              <stop offset=".6" stop-color="#9967ff" />
-              <stop offset="1" stop-color="#7040ed" />
-            </linearGradient>
-          </defs>
-          <path
-            fill="url(#glow)"
-            d="M1 4h11l14 17-6 7zM25 15l-5-6 4-5h13zM1 36h11l6-8-5-6zM21 29l6-7 12 14H27z"
-          />
-          <path fill="#b797ff" d="M28 4h10L12 36H1z" /></svg
-        ><b>Xstudio</b>
+        <img
+          class="mascot"
+          src="./android/res/drawable-nodpi/mascot.png"
+          width="36"
+          height="36"
+          alt="Xstudio"
+        /><b>Xstudio</b>
       </div>
       <span class="divider"></span>
       <button id="project"><span id="name"></span><i data-lucide="chevron-down"></i></button>
@@ -40,6 +33,9 @@
     <main>
       <section id="stage">
         <canvas id="scene"></canvas>
+        <button id="watch" hidden class="edit float" title="Aktivitas AI">
+          <i data-lucide="sparkles"></i><span>Aktivitas AI</span>
+        </button>
         <div id="history" class="float bar edit">
           <button id="undo" title="Urungkan"><i data-lucide="undo-2"></i></button>
           <button id="redo" title="Ulangi"><i data-lucide="redo-2"></i></button>
@@ -74,6 +70,7 @@
           <button id="delete" title="Hapus"><i data-lucide="trash-2"></i></button>
         </div>
         <div class="playing">
+          <div id="hud" class="float"></div>
           <button id="stop" class="float"><i data-lucide="square"></i>Stop</button>
           <div id="joy"><span></span></div>
           <button id="jump"><i data-lucide="arrow-up"></i></button>
@@ -86,6 +83,10 @@
           <button id="close" title="Tutup"><i data-lucide="x"></i></button>
         </nav>
         <section id="ai">
+          <div id="feed" hidden>
+            <div class="row"><strong>Aktivitas AI</strong><small id="connection">MCP</small></div>
+            <div id="events"></div>
+          </div>
           <div id="conversation">
             <div id="welcome">
               <div class="aura"><i data-lucide="sparkles"></i></div>
@@ -93,6 +94,9 @@
               <p>Coba templat atau hubungkan AI lewat MCP.</p>
             </div>
             <div id="ideas">
+              <button data-prompt="Buat Lava Rush">
+                <i data-lucide="mountain"></i>Buat Lava Rush<i data-lucide="arrow-up-right"></i>
+              </button>
               <button data-prompt="Buat obby pelangi 10 tahap">
                 <i data-lucide="blocks"></i> Buat obby pelangi <i data-lucide="arrow-up-right"></i>
               </button>
@@ -126,6 +130,10 @@
           </form>
         </section>
         <section id="explorer" hidden>
+          <div class="row workspace">
+            <strong>Workspace</strong
+            ><input id="search" placeholder="Cari objek" aria-label="Cari objek" />
+          </div>
           <div id="list"></div>
           <div id="properties"></div>
         </section>

@@ -1,3 +1,4 @@
+import { behaviorOf } from './mechanics.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
@@ -190,10 +191,25 @@ export function viewer(canvas, { select, change }) {
   function load(p, i, kind) {
     project = p
     gizmo.detach()
-    for (const m of group.children) m.geometry.dispose()
+    for (const m of group.children) {
+      m.geometry.dispose()
+      if (m.material !== material) m.material.dispose()
+    }
     group.clear()
     for (const o of p.items) {
       const mesh = makeMesh(pieces(o), ['ball', 'coin'].includes(o.type))
+      if (o.material || o.transparency) {
+        mesh.material =
+          o.material === 'Neon' ? new T.MeshBasicMaterial({ vertexColors: true }) : material.clone()
+        if (o.material === 'Metal') {
+          mesh.material.metalness = 0.35
+          mesh.material.roughness = 0.35
+        }
+        if (o.material === 'SmoothPlastic' || o.material === 'Glass') mesh.material.roughness = 0.18
+        mesh.material.transparent = !!o.transparency
+        mesh.material.opacity = 1 - (o.transparency || 0)
+        mesh.castShadow = mesh.material.opacity > 0.4
+      }
       mesh.position.fromArray(o.pos)
       mesh.scale.fromArray(o.size)
       mesh.rotation.copy(rotation(o.rot))
@@ -276,6 +292,68 @@ export function viewer(canvas, { select, change }) {
     old,
     spawn,
     solids
+  const hud = document.querySelector('#hud')
+  let triggers = [],
+    score = 0,
+    elapsed = 0,
+    won = false,
+    notice = '',
+    noticeUntil = 0
+  function feedback(text) {
+    notice = text
+    noticeUntil = elapsed + 1.6
+  }
+  function processTriggers(at, inside, dt) {
+    if (!won) elapsed += dt
+    for (const trigger of triggers) {
+      const { box, action, mesh } = trigger
+      if (trigger.open) continue
+      if (!mesh.visible && elapsed >= trigger.showAt) mesh.visible = true
+      const touching = inside(box) && at.y <= box.max.y + 0.12 && at.y + 4 >= box.min.y
+      if (!touching) {
+        trigger.on = false
+        continue
+      }
+      if (trigger.on || !mesh.visible) continue
+      trigger.on = true
+      if (action === 'switch') {
+        for (const gate of triggers)
+          if (gate.action === 'gate' && gate.channel === trigger.channel) {
+            gate.open = true
+            gate.mesh.visible = false
+            solids = solids.filter((b) => b.mesh !== gate.mesh)
+            feedback('Gerbang terbuka')
+          }
+      }
+      if (action === 'hazard') {
+        respawn()
+        feedback('Coba lagi')
+        break
+      }
+      if (action === 'checkpoint') {
+        spawn.set(mesh.position.x, box.max.y + 0.1, mesh.position.z)
+        feedback('Checkpoint!')
+      }
+      if (action === 'jump' && velocity <= 0) {
+        velocity = 39
+        grounded = false
+        feedback('Lompat!')
+      }
+      if (action === 'coin') {
+        score++
+        mesh.visible = false
+        trigger.showAt = elapsed + 5
+        feedback('+1 koin')
+      }
+      if (action === 'finish') won = true
+    }
+    const info =
+      (won ? 'Finis!' : elapsed < noticeUntil ? notice : score + ' koin') +
+      ' · ' +
+      elapsed.toFixed(1) +
+      's'
+    if (hud.textContent !== info) hud.textContent = info
+  }
   function respawn() {
     actor.position.copy(spawn)
     velocity = 0
@@ -314,17 +392,39 @@ export function viewer(canvas, { select, change }) {
       camera.position.copy(spawn).add(vec(0, 10, 15))
       orbit.enablePan = false
       group.updateMatrixWorld()
+      score = elapsed = noticeUntil = 0
+      won = false
+      triggers = project.items.flatMap((o, i) => {
+        const action = behaviorOf(o),
+          mesh = group.children[i]
+        return action
+          ? [
+              {
+                action,
+                channel: o.channel || 1,
+                mesh,
+                box: new T.Box3().setFromObject(mesh),
+                on: false,
+                showAt: 0,
+              },
+            ]
+          : []
+      })
+      hud.hidden = !triggers.length
       solids = project.items.flatMap((o, i) =>
         pieces(o)
-          .filter((part) => part.solid)
+          .filter((part) => o.collide ?? part.solid)
           .map((part) => {
             const matrix = new T.Matrix4().makeRotationZ(part.angle).setPosition(...part.p)
-            return new T.Box3()
+            const box = new T.Box3()
               .setFromCenterAndSize(vec(), vec(...part.s))
               .applyMatrix4(matrix.premultiply(group.children[i].matrixWorld))
+            box.mesh = group.children[i]
+            return box
           }),
       )
     } else {
+      for (const t of triggers) t.mesh.visible = true
       orbit.enablePan = true
       camera.position.copy(old[0])
       orbit.target.copy(old[1])
@@ -364,7 +464,8 @@ export function viewer(canvas, { select, change }) {
     grounded = next <= floor && velocity <= 0
     at.y = grounded ? floor : next
     if (grounded) velocity = 0
-    if (at.y < spawn.y - 60) respawn()
+    if (at.y < spawn.y - 40) respawn()
+    processTriggers(at, inside, dt)
     const offset = vec()
       .copy(at)
       .add(vec(0, 2, 0))
@@ -395,6 +496,18 @@ export function viewer(canvas, { select, change }) {
     play,
     jump,
     stick,
+    thumbnail() {
+      renderer.render(scene, camera)
+      const frame = document.createElement('canvas')
+      const scale = Math.min(1, 640 / Math.max(canvas.width, canvas.height))
+      frame.width = Math.max(1, Math.round(canvas.width * scale))
+      frame.height = Math.max(1, Math.round(canvas.height * scale))
+      const ctx = frame.getContext('2d')
+      ctx.fillStyle = project.night ? '#262b60' : '#99d1ff'
+      ctx.fillRect(0, 0, frame.width, frame.height)
+      ctx.drawImage(canvas, 0, 0, frame.width, frame.height)
+      return frame.toDataURL('image/jpeg', 0.7).split(',')[1]
+    },
     focus() {
       if (index >= 0) {
         fit(new T.Box3().setFromObject(group.children[index]))

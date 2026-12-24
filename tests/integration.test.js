@@ -28,6 +28,7 @@ test('MCP client edits, audits and syncs to browser, rejects conflicts and revok
     'audit_scene',
     'edit_scene',
     'get_scene',
+    'get_view',
   ])
   const tool = async (name, args = {}) => client.callTool({ name, arguments: args })
   const scene = JSON.parse((await tool('get_scene')).content[0].text)
@@ -126,4 +127,33 @@ test('timed signal example has three distinct targets and a server script', () =
   assert.equal(audit(game).scripts, 1)
   assert.equal(game.night, true)
   assert.match(rbxlx(game), /PlayerAdded/)
+})
+
+test('mechanics map to matching Roblox channels and reject invalid input', () => {
+  const next = applyPlan(base(), {
+    message: 'gate',
+    add: [
+      { type: 'block', pos: [2, 0, 0], behavior: 'switch', channel: 7 },
+      { type: 'block', pos: [-2, 0, 0], behavior: 'gate', channel: 7 },
+    ],
+  })
+  assert.match(rbxlx(next), /XstudioGate/)
+  assert.match(rbxlx(next), /XstudioChannel/)
+  assert.throws(() => applyPlan(next, { message: '', update: [{ index: 1, channel: 0 }] }))
+  assert.throws(() => applyPlan(next, { message: '', update: [{ index: 0, transparency: 2 }] }))
+})
+test('MCP stays available across a fresh Node process', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { session } = await import('../mcp.js')
+  const info = session('/api/connect', { project: base() })
+  try {
+    const code =
+      "import {session} from './mcp.js'; const res=session('/api/sync',JSON.parse(process.env.OWNER));console.log(res.revision)"
+    const state = execFileSync(process.execPath, ['--input-type=module', '-e', code], {
+      env: { ...process.env, OWNER: JSON.stringify(info) },
+    })
+    assert.equal(state.toString().trim(), '0')
+  } finally {
+    session('/api/disconnect', info)
+  }
 })

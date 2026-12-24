@@ -1,3 +1,4 @@
+import { materials, lava, behaviors } from './mechanics.js'
 import { signal } from './signal.js'
 import { base, island, obby, catalog, object } from './world.js'
 import { Matrix4, Euler, Vector3 } from 'three'
@@ -23,9 +24,29 @@ export function validate(project) {
     )
     check(
       Object.keys(o).every((k) =>
-        ['name', 'type', 'pos', 'size', 'rot', 'color', 'script'].includes(k),
+        [
+          'name',
+          'type',
+          'pos',
+          'size',
+          'rot',
+          'color',
+          'script',
+          'material',
+          'anchored',
+          'collide',
+          'transparency',
+          'channel',
+        ].includes(k),
       ),
     )
+    if (o.channel !== undefined)
+      check(Number.isInteger(o.channel) && o.channel >= 1 && o.channel <= 99, 'Saluran harus 1–99.')
+    if (o.material !== undefined)
+      check(typeof o.material === 'string' && Object.hasOwn(materials, o.material))
+    for (const k of ['anchored', 'collide']) check(o[k] === undefined || typeof o[k] === 'boolean')
+    if (o.transparency !== undefined)
+      check(Number.isFinite(o.transparency) && o.transparency >= 0 && o.transparency <= 1)
     check(typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color))
     check(validText(o.script, 20000), 'Skrip maksimal 20.000 karakter.')
     code += o.script.length
@@ -52,6 +73,11 @@ export function validate(project) {
 
 export function localPlan(text, project) {
   const q = text.toLowerCase()
+  if (/lava|magma/.test(q))
+    return {
+      message: 'Buka gerbang dengan tombol merah muda. Injak pelontar kuning untuk mencapai finis.',
+      template: 'lava',
+    }
   if (/sinyal|suar/.test(q))
     return {
       message:
@@ -121,6 +147,7 @@ export function applyPlan(project, plan) {
   )
   let p = structuredClone(project)
   if (plan.template === 'island') p = island()
+  else if (plan.template === 'lava') p = lava()
   else if (plan.template === 'signal') p = signal()
   else if (plan.template === 'base') p = base()
   else if (plan.template === 'obby') {
@@ -134,12 +161,37 @@ export function applyPlan(project, plan) {
   for (const key of ['add', 'update', 'remove'])
     check(plan[key] === undefined || (Array.isArray(plan[key]) && plan[key].length <= 400))
   const validIndex = (i) => Number.isInteger(i) && i >= 0 && i < p.items.length
+  function expand(attrs, type) {
+    if (attrs.behavior !== undefined) {
+      check(
+        catalog[type]?.[2] &&
+          typeof attrs.behavior === 'string' &&
+          Object.hasOwn(behaviors, attrs.behavior) &&
+          attrs.script === undefined,
+      )
+      attrs.script = behaviors[attrs.behavior]
+      delete attrs.behavior
+    }
+  }
   for (const patch of plan.update || []) {
     const { index, ...attrs } = patch
     check(validIndex(index))
+    expand(attrs, p.items[index].type)
     check(
       Object.keys(attrs).every((k) =>
-        ['name', 'color', 'pos', 'rot', 'size', 'script'].includes(k),
+        [
+          'name',
+          'color',
+          'pos',
+          'rot',
+          'size',
+          'script',
+          'material',
+          'anchored',
+          'collide',
+          'transparency',
+          'channel',
+        ].includes(k),
       ),
     )
     Object.assign(p.items[index], attrs)
@@ -151,7 +203,23 @@ export function applyPlan(project, plan) {
   for (const entry of plan.add || []) {
     const { type, pos, ...attrs } = entry
     check(typeof type === 'string' && Object.hasOwn(catalog, type))
-    check(Object.keys(attrs).every((k) => ['name', 'color', 'rot', 'size', 'script'].includes(k)))
+    expand(attrs, type)
+    check(
+      Object.keys(attrs).every((k) =>
+        [
+          'name',
+          'color',
+          'rot',
+          'size',
+          'script',
+          'material',
+          'anchored',
+          'collide',
+          'transparency',
+          'channel',
+        ].includes(k),
+      ),
+    )
     p.items.push(object(type, pos, attrs))
   }
   return validate(p)
@@ -169,6 +237,14 @@ export function rbxlx(project) {
   const models = project.items
     .map((o) => {
       const root = new Matrix4().makeRotationFromEuler(rotation(o.rot)).setPosition(...o.pos)
+      const channel =
+        o.script === behaviors.switch || o.script === behaviors.gate
+          ? node(
+              'IntValue',
+              o.script === behaviors.gate ? 'XstudioGate' : 'XstudioChannel',
+              '<int name="Value">' + (o.channel || 1) + '</int>',
+            )
+          : ''
       const script = o.script
         ? node(
             'Script',
@@ -197,8 +273,8 @@ export function rbxlx(project) {
             return `<${k}>${values[col * 4 + row]}</${k}>`
           }).join('')
           const type = o.type === 'spawn' ? 'SpawnLocation' : 'Part'
-          const props = `<bool name="Anchored">true</bool><bool name="CanCollide">${part.solid}</bool><Vector3 name="size">${vec(size.toArray())}</Vector3><CoordinateFrame name="CFrame">${vec(values.slice(12, 15))}${r}</CoordinateFrame><Color3uint8 name="Color3uint8">${0xff000000 + parseInt(part.color.slice(1), 16)}</Color3uint8><token name="shape">${['ball', 'coin'].includes(o.type) ? 0 : 1}</token><token name="TopSurface">0</token><token name="BottomSurface">0</token>`
-          return node(type, single ? o.name : 'Part', props, single ? script : '')
+          const props = `<bool name="Anchored">${o.anchored ?? true}</bool><float name="Transparency">${o.transparency ?? 0}</float><token name="Material">${materials[o.material] ?? 256}</token><bool name="CanCollide">${o.collide ?? part.solid}</bool><Vector3 name="size">${vec(size.toArray())}</Vector3><CoordinateFrame name="CFrame">${vec(values.slice(12, 15))}${r}</CoordinateFrame><Color3uint8 name="Color3uint8">${0xff000000 + parseInt(part.color.slice(1), 16)}</Color3uint8><token name="shape">${['ball', 'coin'].includes(o.type) ? 0 : 1}</token><token name="TopSurface">0</token><token name="BottomSurface">0</token>`
+          return node(type, single ? o.name : 'Part', props, single ? channel + script : '')
         })
         .join('')
       return single ? contents : node('Model', o.name, '', contents + script)

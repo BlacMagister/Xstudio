@@ -893,3 +893,144 @@ pre {
     bottom: 68px;
   }
 }
+.workspace {
+  padding: 10px 12px;
+  background: #1e1f29;
+}
+.workspace input {
+  font-size: 13px;
+  min-height: 35px;
+}
+#properties select {
+  background: #252634;
+  color: white;
+  border-radius: 8px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  font: inherit;
+}
+#properties .row label {
+  flex: 1;
+  min-width: 0;
+}
+#properties .flags label {
+  display: flex;
+  align-items: center;
+}
+#properties .flags input {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--purple);
+}
+#properties {
+  max-height: 62%;
+}
+#hud {
+  top: 16px;
+  right: 16px;
+  font-size: 14px;
+  padding: 10px 16px;
+}
+#output {
+  margin: 0;
+  padding: 9px;
+  color: #baa6fe;
+  background: #101116;
+  border-radius: 8px;
+  font-size: 12px;
+}
+dialog:has(#code) {
+  width: min(740px, 97vw);
+}
+#code {
+  max-height: 50dvh;
+  tab-size: 4;
+}
+#list button svg:nth-child(2) {
+  margin-left: auto;
+  width: 15px;
+}
+.mascot {
+  display: block;
+  border-radius: 11px;
+}
+#watch {
+  left: 18px;
+  top: 80px;
+  padding: 0 13px;
+  max-width: calc(100% - 36px);
+  font-size: 12px;
+}
+#watch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#watch svg {
+  color: #c6a9ff;
+}
+#feed {
+  padding: 15px;
+  overflow: auto;
+  max-height: 56%;
+  border-bottom: 1px solid var(--line);
+}
+#feed .row {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+#connection {
+  color: #7edeb6;
+  font-size: 11px;
+}
+#events {
+  display: grid;
+  gap: 8px;
+}
+.event {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  justify-items: start;
+  gap: 5px 10px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  font-size: 12px;
+  background: #262633;
+}
+.event time {
+  color: #b7afcc;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.event:disabled {
+  opacity: 1;
+}
+.event span,
+.event small {
+  grid-column: 1/-1;
+  font-size: 11px;
+}
+.event span {
+  color: #bb9cff;
+}
+.event[data-kind='error'] strong {
+  color: #ff9298;
+}
+@media (max-width: 820px) {
+  .mascot {
+    width: 32px;
+    height: 32px;
+  }
+  #watch {
+    left: 10px;
+    top: 62px;
+  }
+}
+@media (max-height: 540px) {
+  #watch {
+    top: 8px;
+    left: 8px;
+    max-width: 24%;
+  }
+}

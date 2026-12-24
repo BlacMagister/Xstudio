@@ -26,7 +26,8 @@ async function upstream(fetcher, url, config) {
 }
 const assets = 'https://apis.roblox.com/assets/v1/'
 export async function handle(path, body, key, fetcher = fetch) {
-  if (['/api/connect', '/api/sync', '/api/disconnect'].includes(path)) return session(path, body)
+  if (['/api/connect', '/api/sync', '/api/rotate', '/api/disconnect'].includes(path))
+    return session(path, body)
   guard(typeof key === 'string' && /^[!-~]{5,4096}$/.test(key), 'Periksa API key.')
   const headers = { 'x-api-key': key }
   if (path === '/api/publish') {
@@ -83,7 +84,7 @@ export function server(fetcher) {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; font-src 'self' data:; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      "default-src 'self'; font-src 'self' data:; img-src 'self' data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
     )
     try {
       const path = req.url.split('?')[0]

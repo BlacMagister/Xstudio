@@ -1,3 +1,7 @@
+import { parsePlace } from './import.js'
+import { behaviorOf, behaviors, labels, materials } from './mechanics.js'
+import LuauCompiler from './luau.worker.js?worker&inline'
+import { android, native } from './android.js'
 import './style.css'
 import {
   createIcons,
@@ -274,6 +278,7 @@ $('#mobilelist').onclick = $('#details').onclick = () => panel('explorer')
 $('#mobileai').onclick = () => panel('ai')
 $('#close').onclick = closePanel
 $('#stage').addEventListener('pointerdown', closePanel)
+$('#search').oninput = () => inspector()
 function inspector() {
   const o = p.items[selected]
   $('#actions').hidden = !o
@@ -283,9 +288,11 @@ function inspector() {
     pos = list.scrollTop
   list.replaceChildren()
   p.items.forEach((item, i) => {
+    if (!item.name.toLowerCase().includes($('#search').value.toLowerCase())) return
     const btn = document.createElement('button')
     btn.innerHTML = icon(symbols[item.type])
     btn.append(item.name)
+    if (item.script) btn.insertAdjacentHTML('beforeend', icon('code-xml'))
     if (i === selected) btn.className = 'selected'
     btn.onclick = () => select(i)
     list.append(btn)
@@ -329,11 +336,58 @@ function inspector() {
         )
       })
       .join('') +
+    '<div class="row"><label>Material<select id="material">' +
+    Object.keys(materials)
+      .map((m) => '<option>' + m + '</option>')
+      .join('') +
+    '</select></label><label>Transparansi<input id="alpha" type="number" step=".1" min="0" max="1"></label></div>' +
+    '<div class="row flags"><label><input id="anchored" type="checkbox">Anchored</label><label><input id="collide" type="checkbox">CanCollide</label></div>' +
+    (!uniform
+      ? '<label>Mekanik<select id="behavior"><option value="">' +
+        (o.script && !behaviorOf(o) ? 'Kustom' : 'Tidak ada') +
+        '</option>' +
+        Object.entries(labels)
+          .map(([k, v]) => '<option value="' + k + '">' + v + '</option>')
+          .join('') +
+        '</select></label>'
+      : '') +
     '<button class="choice" id="script">' +
     icon('code-xml') +
     'Skrip Luau' +
     (o.script ? ' •' : '') +
     '</button>'
+  $('#material').value = o.material || 'Plastic'
+  $('#material').onchange = (e) => edit({ material: e.target.value })
+  $('#alpha').value = o.transparency || 0
+  $('#alpha').onchange = (e) => edit({ transparency: e.target.valueAsNumber })
+  $('#anchored').checked = o.anchored ?? true
+  $('#collide').checked = o.collide ?? o.type !== 'coin'
+  for (const key of ['anchored', 'collide'])
+    $('#' + key).onchange = (e) => edit({ [key]: e.target.checked })
+  if (!uniform) {
+    $('#behavior').value = behaviorOf(o)
+    if (['gate', 'switch'].includes(behaviorOf(o))) {
+      $('#script').insertAdjacentHTML(
+        'beforebegin',
+        '<label>Saluran<input id="channel" type="number" min="1" max="99"></label>',
+      )
+      $('#channel').value = o.channel || 1
+      $('#channel').onchange = (e) => edit({ channel: e.target.valueAsNumber })
+    }
+    $('#behavior').onchange = (e) => {
+      const script = behaviors[e.target.value] || ''
+      if (o.script && !behaviorOf(o)) {
+        modal(
+          'Ganti skrip?',
+          '<p>Mekanik ini mengganti skrip kustom pada objek.</p><button id="replace" class="primary">Ganti skrip</button>',
+        )
+        $('#replace').onclick = () => {
+          if (edit({ script })) dialog.close()
+        }
+        e.target.value = ''
+      } else edit({ script })
+    }
+  }
   $('#objname').value = o.name
   $('#color').value = o.color
   $('#objname').onchange = (e) => edit({ name: e.target.value.trim() })
@@ -351,16 +405,46 @@ function inspector() {
   $('#script').onclick = () => {
     modal(
       'Skrip Luau',
-      '<textarea id="code" rows="16" spellcheck="false" maxlength="20000"></textarea><p>Script server berjalan di Roblox.</p><button id="keep" class="primary">Simpan</button>',
+      '<textarea id="code" rows="16" spellcheck="false" maxlength="20000"></textarea><pre id="output">Output · Skrip berjalan di Roblox.</pre><div class="row"><button id="compile">Cek sintaks</button><button id="keep" class="primary">Simpan</button></div>',
     )
     $('#code').value = o.script
+    $('#code').spellcheck = false
+    $('#compile').onclick = () => {
+      const output = $('#output'),
+        button = $('#compile')
+      output.textContent = 'Memeriksa…'
+      button.disabled = true
+      const worker = new LuauCompiler()
+      const timer = setTimeout(() => finish('Pemeriksaan terlalu lama.'), 15000)
+      function finish(text) {
+        clearTimeout(timer)
+        worker.terminate()
+        output.textContent = text
+        button.disabled = false
+      }
+      worker.onmessage = (e) => finish(e.data)
+      worker.onerror = () => finish('Kompiler tidak tersedia di WebView ini.')
+      worker.postMessage($('#code').value)
+    }
     $('#keep').onclick = () => {
       if (edit({ script: $('#code').value })) dialog.close()
     }
   }
   icons()
 }
-function download(ext, data) {
+async function download(ext, data) {
+  if (android) {
+    try {
+      const saved = await native('save', { name: p.name + '.' + ext, data })
+      if (saved) {
+        dialog.close()
+        toast('File disimpan.')
+      }
+    } catch (e) {
+      toast(e.message)
+    }
+    return
+  }
   const url = URL.createObjectURL(
     new Blob([data], { type: ext === 'rbxlx' ? 'application/xml' : 'application/json' }),
   )
@@ -369,6 +453,25 @@ function download(ext, data) {
   a.download = p.name + '.' + ext
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
+function openProject(text) {
+  if (!text.trimStart().startsWith('<')) {
+    commit(validate(JSON.parse(text)), -1, true)
+    dialog.close()
+    return
+  }
+  const { project, omitted } = parsePlace(text)
+  modal(
+    'Impor .rbxlx',
+    '<p>' +
+      project.items.length +
+      ' objek · ' +
+      omitted +
+      ' komponen dilewati. Model diurai menjadi Part. Periksa skrip sebelum publikasi dan simpan file asli.</p><button class="primary" id="importPlace">Buka salinan</button>',
+  )
+  $('#importPlace').onclick = () => {
+    if (commit(project, -1, true)) dialog.close()
+  }
 }
 $('#project').onclick = () => {
   modal(
@@ -386,7 +489,7 @@ $('#project').onclick = () => {
             '<button class="choice" id="' + id + '">' + icon(img) + label + '</button>',
         )
         .join('') +
-      '<input hidden id="file" type="file" accept=".json,.xstudio">',
+      '<input hidden id="file" type="file" accept=".json,.xstudio,.rbxlx">',
   )
   $('#rename').value = p.name
   $('#renameBtn').onclick = () => {
@@ -396,14 +499,21 @@ $('#project').onclick = () => {
     commit(base(), -1, true)
     dialog.close()
   }
-  $('#open').onclick = () => $('#file').click()
+  $('#open').onclick = async () => {
+    if (!android) return $('#file').click()
+    try {
+      const bytes = await native('open', {})
+      if (bytes === null) return
+      openProject(bytes)
+    } catch {
+      toast('Pilih .xstudio atau .rbxlx yang didukung.')
+    }
+  }
   $('#file').onchange = async (e) => {
     try {
       const file = e.target.files[0]
-      if (file.size > 500000) throw Error()
-      const next = validate(JSON.parse(await file.text()))
-      commit(next, -1, true)
-      dialog.close()
+      if (file.size > 4000000) throw Error()
+      openProject(await file.text())
     } catch {
       toast('File proyek tidak valid atau terlalu besar.')
     }
@@ -418,7 +528,9 @@ function play(on) {
   document.body.classList.toggle('run', on)
   playing = on
   view.play(on)
-  if (on) toast('Uji gerak tanpa skrip · WASD / joystick')
+  if (on && p.items.some((o) => behaviorOf(o) === 'switch'))
+    toast('Injak tombol untuk membuka gerbang.')
+  else if (on && !p.items.some(behaviorOf)) toast('Uji gerak · Skrip kustom berjalan di Roblox')
 }
 $('#test').onclick = () => play(true)
 $('#stop').onclick = () => play(false)
@@ -459,14 +571,39 @@ document.onkeydown = (e) => {
     closePanel()
   }
 }
+window.xstudioBack = () => {
+  if (dialog.open) dialog.close()
+  else if (playing) play(false)
+  else if (document.body.classList.contains('open')) closePanel()
+  else if (selected >= 0) select(-1)
+  else return false
+  return true
+}
 async function api(path, body, secret) {
+  if (android) {
+    if (path === 'publish') {
+      if (!body.project.items.length) throw Error('Proyek kosong.')
+      return native(path, {
+        placeId: body.placeId,
+        confirm: body.confirm,
+        xml: rbxlx(body.project),
+        key: secret,
+        useSaved: !secret,
+      })
+    }
+    if (path === 'status')
+      return native(path, { ...body, key: secret, useSaved: !secret, remember: !!secret })
+    return native(path, { origin: serverOrigin, payload: body })
+  }
+
   if (location.protocol === 'file:') throw Error('Buka Xstudio lewat server untuk fitur ini.')
   if (!window.isSecureContext) throw Error('Gunakan HTTPS atau localhost.')
   const headers = { 'Content-Type': 'application/json' }
   if (secret) headers['x-service-key'] = secret
   let response, data
   try {
-    response = await fetch('/api/' + path, {
+    if (staticPages && secret) throw Error('Gunakan APK untuk publikasi.')
+    response = await fetch((staticPages ? hostedOrigin : '') + '/api/' + path, {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
@@ -493,13 +630,107 @@ function message(text, from = 'Lokal') {
   $('#messages').append(el)
   $('#conversation').scrollTop = $('#conversation').scrollHeight
 }
+const connectionKey = 'xstudio-private-mcp-v1'
+const hostedOrigin = 'https://xstudio-link-blacmagister.eloquentbrink256.chatgpt.site'
+const staticPages = location.hostname === 'blacmagister.github.io'
+let serverOrigin = android || staticPages ? hostedOrigin : location.origin
+let needView = true
 let conn,
   lastSent,
   pending = '',
   syncing = false,
   failures = 0
+function storeConnection() {
+  try {
+    if (conn)
+      localStorage.setItem(connectionKey, JSON.stringify({ conn, serverOrigin, project: lastSent }))
+    else localStorage.removeItem(connectionKey)
+  } catch {
+    toast('Penyimpanan sesi MCP gagal.')
+  }
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(connectionKey))
+  if (saved?.conn) {
+    conn = saved.conn
+    if (android) serverOrigin = saved.serverOrigin
+    if (JSON.stringify(saved.project) === JSON.stringify(p)) lastSent = p
+  }
+} catch {}
+let lastEvent = 0
+function showEvents(events) {
+  if (!Array.isArray(events)) return
+  for (const e of events) {
+    if (!Number.isSafeInteger(e.seq) || e.seq <= lastEvent) continue
+    lastEvent = e.seq
+    const row = document.createElement('button')
+    row.className = 'event'
+    row.dataset.kind = e.kind
+    const time = document.createElement('time')
+    time.textContent = new Date(e.at).toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+    const title = document.createElement('strong')
+    title.textContent = e.title
+    row.append(time, title)
+    if (e.detail) {
+      const details = document.createElement('small')
+      details.textContent = e.detail
+      row.append(details)
+    }
+    if (e.focus) {
+      const note = document.createElement('span')
+      note.textContent = 'Fokus · ' + e.focus.name + ' ↗'
+      row.append(note)
+      row.onclick = () => {
+        const index = p.items.findIndex(
+          (o, i) =>
+            o.name === e.focus.name &&
+            (i === e.focus.index || o.pos.every((v, j) => v === e.focus.pos[j])),
+        )
+        if (index < 0) return toast('Objek ini sudah berubah.')
+        closePanel()
+        select(index)
+        view?.focus()
+      }
+    } else row.disabled = true
+    $('#events').prepend(row)
+    if ($('#events').children.length > 60) $('#events').lastChild.remove()
+    $('#watch span').textContent = e.title
+  }
+}
+$('#watch').onclick = () => panel('ai')
 function label() {
+  $('#watch').hidden = $('#feed').hidden = !conn
+  if (!conn) {
+    lastEvent = 0
+    $('#events').replaceChildren()
+    $('#watch span').textContent = 'Aktivitas AI'
+  } else {
+    $('#ideas').hidden = $('#welcome').hidden = true
+    $('#connection').textContent = 'Menunggu klien'
+  }
+
   $('#provider span').textContent = conn ? 'MCP aktif' : 'Hubungkan MCP'
+}
+async function checkRemote(next, previous) {
+  const existing = new Set(previous.items.map((o) => o.script))
+  const scripts = next.items.map((o) => (existing.has(o.script) ? '' : o.script))
+  if (!scripts.some(Boolean)) return ''
+  return new Promise((resolve) => {
+    const worker = new LuauCompiler()
+    function done(message) {
+      clearTimeout(timer)
+      worker.terminate()
+      resolve(message)
+    }
+    const timer = setTimeout(() => done('Batas waktu kompilasi tercapai.'), 15000)
+    worker.onerror = () => done('Kompiler perangkat tidak tersedia.')
+    worker.onmessage = (e) => done(e.data === 'Sintaks Luau valid.' ? '' : e.data)
+    worker.postMessage(scripts)
+  })
 }
 async function sync() {
   if (!conn || syncing || playing || dialog.open || document.hidden || $('input:focus')) return
@@ -510,6 +741,8 @@ async function sync() {
   try {
     const data = await api('sync', {
       id: session.id,
+      after: lastEvent,
+      image: needView ? view?.thumbnail() : undefined,
       owner: session.owner,
       revision: session.revision,
       project: project === lastSent ? undefined : project,
@@ -517,10 +750,25 @@ async function sync() {
     })
     if (conn !== session) return
     failures = 0
+    needView = !!(data.needView || data.project)
+    showEvents(data.events)
+    $('#connection').textContent = 'Terhubung'
     if (data.project) {
       if (playing || dialog.open || $('input:focus')) return
       const conflict = p !== lastSent
-      if (!commit(validate(data.project), -1, true)) return
+      const next = validate(data.project)
+      const error = await checkRemote(next, p)
+      if (conn !== session || playing || dialog.open || $('input:focus')) return
+      if (error) {
+        message('Edit ditolak. ' + error, 'Xstudio')
+        toast('Edit AI ditolak. Periksa Aktivitas AI.')
+        session.revision = data.revision
+        lastSent = undefined
+        pending = ('Perbaiki perubahan terakhir. ' + error).slice(0, 2000)
+        storeConnection()
+        return
+      }
+      if (!commit(next, -1, true)) return
       lastSent = p
       message(data.message || 'Dunia diperbarui.', 'MCP')
       toast(
@@ -530,11 +778,16 @@ async function sync() {
       lastSent = project
       if (prompt && prompt === pending) pending = ''
     }
-    session.revision = data.revision
+    if (session.revision !== data.revision) {
+      session.revision = data.revision
+      storeConnection()
+    }
   } catch (e) {
     if (conn !== session) return
-    if (Date.now() >= session.expires || e.message.includes('berakhir')) {
+    $('#connection').textContent = 'Koneksi terputus'
+    if (e.message.includes('berakhir')) {
       conn = null
+      storeConnection()
       pending = ''
       label()
       toast('Sesi MCP berakhir.')
@@ -543,16 +796,27 @@ async function sync() {
     syncing = false
   }
 }
-setInterval(sync, 2200)
+setInterval(sync, 1000)
 document.addEventListener('visibilitychange', sync)
 function connectModal() {
   if (conn) {
     modal(
       'Sesi MCP',
-      '<p>Tempel URL ini di konektor MCP tepercaya. Siapa pun dengan URL bisa membaca dan mengedit proyek.</p><input aria-label="URL MCP" readonly id="url"><button class="primary" id="clip">Salin URL MCP</button><small id="expiry"></small><button class="danger" id="end">Putuskan</button>',
+      '<p>Tempel URL ini di konektor MCP tepercaya. Siapa pun dengan URL bisa membaca dan mengedit proyek.</p><input aria-label="URL MCP" readonly id="url"><button class="primary" id="clip">Salin URL MCP</button><small>Aktif hingga kamu mengganti URL atau memutus koneksi.</small><button id="rotate">Ganti URL</button><button class="danger" id="end">Putuskan</button>',
     )
-    $('#url').value = location.origin + '/mcp/' + conn.id
-    $('#expiry').textContent = 'Aktif sampai ' + new Date(conn.expires).toLocaleTimeString('id-ID')
+    $('#url').value = serverOrigin + '/mcp/' + conn.id
+    $('#rotate').onclick = async (e) => {
+      e.target.disabled = true
+      try {
+        const response = await api('rotate', { id: conn.id, owner: conn.owner })
+        conn = { ...conn, id: response.id }
+        storeConnection()
+        if (dialog.open) connectModal()
+      } catch (err) {
+        toast(err.message)
+        e.target.disabled = false
+      }
+    }
     $('#clip').onclick = async () => {
       try {
         await navigator.clipboard.writeText($('#url').value)
@@ -565,6 +829,7 @@ function connectModal() {
       try {
         await api('disconnect', conn)
         conn = null
+        storeConnection()
         pending = ''
         label()
         dialog.close()
@@ -576,13 +841,37 @@ function connectModal() {
   }
   modal(
     'Hubungkan MCP',
-    '<p>ChatGPT atau Claude dapat membaca dan mengedit proyek beserta skrip selama 2 jam. Gunakan konektor MCP dengan URL HTTPS.</p><button class="primary" id="link">Buat URL privat</button>',
+    (android
+      ? '<label>Alamat server Xstudio<input type="url" id="origin" placeholder="https://studio.contoh.id"></label>'
+      : '') +
+      '<p>Konektor bisa melihat kanvas 3D, membaca dan mengedit proyek hingga akses dicabut.</p><button class="primary" id="link">Buat URL privat</button>',
   )
+  if (android) $('#origin').value = serverOrigin
   $('#link').onclick = async (e) => {
     e.target.disabled = true
     try {
+      if (android) {
+        let server
+        try {
+          server = new URL($('#origin').value.trim())
+        } catch {
+          throw Error('Masukkan alamat server HTTPS.')
+        }
+        if (
+          server.protocol !== 'https:' ||
+          server.pathname !== '/' ||
+          server.username ||
+          server.password
+        )
+          throw Error('Gunakan alamat dasar HTTPS.')
+        serverOrigin = server.origin
+      }
       lastSent = p
-      conn = await api('connect', { project: p })
+      const response = await api('connect', { project: p })
+      if (!/^[0-9a-f]{64}$/.test(response.id) || !/^[0-9a-f]{64}$/.test(response.owner))
+        throw Error('Server Xstudio tidak valid.')
+      conn = { id: response.id, owner: response.owner, revision: response.revision }
+      storeConnection()
       label()
       if (dialog.open && $('#link')) connectModal()
     } catch (error) {
@@ -630,16 +919,39 @@ $('#composer textarea').onkeydown = (e) => {
 }
 
 let upload
-function publishing() {
+const lastPlaceKey = 'xstudio-last-published'
+function lastPlace() {
+  try {
+    const recent = JSON.parse(localStorage.getItem(lastPlaceKey))
+    if (recent && /^[1-9]\d{0,15}$/.test(recent.placeId)) return recent
+  } catch {}
+}
+function updateLabel() {
+  if (lastPlace()) $('#publish').lastChild.textContent = 'Perbarui'
+}
+updateLabel()
+async function publishing() {
+  if (staticPages) return toast('Gunakan APK untuk publikasi ke Roblox.')
   if (upload) {
     showStatus()
     return
   }
+  const recent = lastPlace()
+  let hasSaved = false
+  if (android) {
+    try {
+      hasSaved = !!(await native('vault', {}))?.saved
+    } catch {}
+  }
   const snapshot = p
   const scripts = snapshot.items.filter((o) => o.script.trim())
   modal(
-    'Publikasi Roblox',
-    '<p>Mengganti seluruh isi Place yang sudah ada. Gunakan Place uji dan simpan cadangan.</p><label>Place ID<input inputmode="numeric" id="place" autocomplete="off"></label><label>Open Cloud API key · universe:publish<input type="password" id="secret" autocomplete="off"></label><p>Kunci dikirim lewat server Xstudio ke Roblox. Gunakan server tepercaya.</p>' +
+    recent ? 'Perbarui game' : 'Publikasi Roblox',
+    '<p>Mengganti seluruh isi Place yang sudah ada. Gunakan Place uji dan simpan cadangan.</p><label>Place ID<input inputmode="numeric" id="place" autocomplete="off"></label><small id="recent"></small><label id="keyEntry">Open Cloud API key · universe:publish<input type="password" id="secret" autocomplete="off"></label><div hidden class="row" id="manageKey"><small>Kunci tersimpan</small><button id="replaceSecret">Ganti</button><button id="forget" class="danger">Hapus</button></div><p>' +
+      (android
+        ? 'Kunci dikirim langsung ke Roblox dan disimpan terenkripsi di HP setelah terbit.'
+        : 'Kunci dikirim lewat server Xstudio ke Roblox. Gunakan server tepercaya.') +
+      '</p>' +
       (scripts.length
         ? '<details><summary>Tinjau ' +
           scripts.length +
@@ -647,6 +959,27 @@ function publishing() {
         : '') +
       '<button class="primary" id="next">Lanjut</button><a href="https://create.roblox.com/dashboard/creations" rel="noopener noreferrer" target="_blank">Creator Dashboard</a>',
   )
+  if (recent) {
+    $('#place').value = recent.placeId
+    $('#recent').textContent = 'Terakhir · ' + recent.name + ' · versi ' + recent.revision
+  }
+  $('#keyEntry').hidden = hasSaved
+  $('#manageKey').hidden = !hasSaved
+  $('#replaceSecret').onclick = () => {
+    hasSaved = false
+    $('#keyEntry').hidden = false
+    $('#manageKey').hidden = true
+    $('#secret').focus()
+  }
+  $('#forget').onclick = async () => {
+    try {
+      await native('forget', {})
+      $('#replaceSecret').click()
+      toast('Kunci telah dihapus.')
+    } catch (err) {
+      toast(err.message)
+    }
+  }
   const warnings = audit(snapshot).warnings
   if (warnings.length) {
     const warning = document.createElement('p')
@@ -658,7 +991,8 @@ function publishing() {
   $('#next').onclick = () => {
     const placeId = $('#place').value.trim(),
       secret = $('#secret').value.trim()
-    if (!/^[1-9]\d{0,15}$/.test(placeId) || !secret) return toast('Isi Place ID dan API key.')
+    if (!/^[1-9]\d{0,15}$/.test(placeId) || (!secret && !hasSaved))
+      return toast('Isi Place ID dan API key.')
     if (scripts.length && !$('#review').checked) return toast('Periksa skrip sebelum publikasi.')
     modal(
       'Ganti Place ' + placeId + '?',
@@ -668,7 +1002,7 @@ function publishing() {
       snapshot.name + ' · ' + snapshot.items.length + ' objek · ' + scripts.length + ' skrip'
     $('#cancel').onclick = () => dialog.close()
     $('#confirm').onclick = () => {
-      upload = { placeId, secret, busy: true, status: 'Mengirim ke Roblox…' }
+      upload = { placeId, name: snapshot.name, secret, busy: true, status: 'Mengirim ke Roblox…' }
       showStatus()
       processUpload(snapshot)
     }
@@ -725,6 +1059,14 @@ async function processUpload(snapshot) {
         u.done = true
         u.secret = ''
         u.status = 'Terbit · Place ' + u.placeId + ' · versi ' + result.revision
+        if (result.saved === false) u.status += ' · Kunci gagal disimpan.'
+        try {
+          localStorage.setItem(
+            lastPlaceKey,
+            JSON.stringify({ placeId: u.placeId, name: u.name, revision: result.revision }),
+          )
+          updateLabel()
+        } catch {}
         break
       }
       await new Promise((r) => setTimeout(r, 2500))
@@ -740,5 +1082,7 @@ async function processUpload(snapshot) {
   }
 }
 $('#publish').onclick = publishing
+label()
+sync()
 icons()
 refresh(true)

@@ -1,7 +1,7 @@
 local roblox=require("@lune/roblox")
 local fs=require("@lune/fs")
 local luau=require("@lune/luau")
-for _,name in {"Sinyal-Terakhir","Obby-Pelangi","Pulau-Pinus"} do
+for _,name in {"Lava-Rush","Sinyal-Terakhir","Obby-Pelangi","Pulau-Pinus"} do
  local root=roblox.deserializePlace(fs.readFile("dist/examples/"..name..".rbxlx"))
  local w=root:GetService("Workspace")
  assert(w:FindFirstChildOfClass("SpawnLocation"))

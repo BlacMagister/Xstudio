@@ -23,6 +23,7 @@
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "luau-web": "^1.5.1",
     "lucide": "^0.544.0",
     "three": "^0.180.0",
     "zod": "^4.6.7"
