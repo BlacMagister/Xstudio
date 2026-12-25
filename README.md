@@ -1,16 +1,16 @@
 # Xstudio Android
 
-**[Unduh Xstudio 0.3.0 Preview](downloads/Xstudio.apk)** · [SHA-256](downloads/Xstudio.apk.sha256) · [Analisis dan panduan](ANALISIS-STUDIO.md)
+**[Unduh Xstudio 1.0.0](https://raw.githubusercontent.com/BlacMagister/Xstudio/main/downloads/Xstudio.apk)** · [SHA-256](downloads/Xstudio.apk.sha256) · [Analisis dan panduan](ANALISIS-STUDIO.md)
 
-Versi ini bisa dipasang langsung di atas Preview 0.2.0. Preview dipasang berdampingan dengan rilis 0.1.0 dan memiliki data sendiri. Untuk memindahkan proyek, unduh salinan .xstudio dari aplikasi lama dan buka lewat menu nama proyek di Preview.
+**Pindah dari 0.x** — Xstudio 1.0.0 memakai paket Android `id.xstudio.android` dan kunci rilis baru. Versi lama tetap terpasang. Pilih **File → Unduh proyek** di aplikasi lama, lalu **File → Buka proyek** di 1.0.0 untuk membuka salinan `.xstudio`. Pastikan semua proyek sudah dipindahkan sebelum mencopot versi lama. Kunci publikasi dan koneksi MCP perlu disiapkan kembali.
 
 ![Editor Xstudio dalam posisi mendatar](docs/preview/landscape.png)
 
-<img alt="Workspace kosong" src="docs/preview/blank.png" width="180"> <img alt="Move dan Part" src="docs/preview/edit.png" width="180"> <img alt="Properties" src="docs/preview/properties.png" width="180"> <img alt="Pemeriksaan Luau" src="docs/preview/script.png" width="180">
+<img alt="Workspace kosong" src="docs/preview/blank.png" width="180"> <img alt="Move dan Part" src="docs/preview/edit.png" width="180"> <img alt="Properties" src="docs/preview/properties.png" width="180"> <img alt="Konsol Luau untuk Part" src="docs/preview/part-console.png" width="180">
 
 Gambar berasal dari simulasi browser HP. APK bertanda tangan menggunakan Android System WebView, Android 8+ dan OpenGL ES 3. Perbarui WebView. Aplikasi tidak memerlukan PC atau koneksi internet untuk membuat, menyimpan dan menguji proyek lokal.
 
-Editor 3D untuk layar sentuh dengan konektor MCP, skrip Luau dan ekspor proyek Roblox. Prototipe independen ini memakai Three.js. Roblox Studio resmi tersedia untuk [Windows dan Mac](https://create.roblox.com/docs/studio/setup).
+Editor 3D untuk layar sentuh dengan konektor MCP, skrip Luau dan ekspor proyek Roblox. Aplikasi independen ini memakai Three.js. Roblox Studio resmi tersedia untuk [Windows dan Mac](https://create.roblox.com/docs/studio/setup).
 
 ## Coba di HP
 
@@ -23,15 +23,37 @@ Saat pertama kali dibuka, **Dunia Baru** berisi nol objek. Grid hanya panduan ed
 - Ketuk **Asisten AI** untuk mencoba “buat Lava Rush”, “buat robot biru”, “buat obby 12 tahap” atau “buat game Sinyal Terakhir”. Mode lokal mencocokkan kata kunci dan menjalankan template. Untuk permintaan bebas, gunakan MCP.
 - Gunakan **Model → Multi** untuk memilih beberapa objek, kemudian ketuk **Group** atau **Folder**. Pilih grup di Explorer untuk mengganti namanya. **Ungroup** melepaskan satu tingkat pengelompokan.
 - Buka **UI** untuk menambahkan Frame, TextLabel atau TextButton. Seret elemen atau gagang sudut, lalu sesuaikan warna, teks dan posisi di Properties. **Device** mengubah rasio pratinjau.
-- Tombol **Test** memberi pratinjau gerak dan lompatan dengan tabrakan sederhana. Jalankan skrip dan uji fisika sebenarnya di Roblox.
-- Nama proyek membuka menu impor dan ekspor. Proyek terakhir disimpan di browser ini. Unduh file `.xstudio` untuk cadangan dan `.rbxlx` untuk Roblox. Impor .rbxlx mendukung Part dan SpawnLocation di Workspace serta satu Script aktif per Part. Impor menjaga susunan Model dan Folder yang berisi Part serta elemen UI sederhana di StarterGui. Impor mungkin menghilangkan properti dan class lain. Pertahankan berkas asli.
+- Tombol **Test** memberi pratinjau gerak dan lompatan dengan tabrakan sederhana. Uji interaksi skrip dengan mesin Roblox di Studio resmi.
+- Nama proyek membuka menu impor dan ekspor. Proyek terakhir disimpan lokal di perangkat. Unduh file `.xstudio` untuk cadangan dan `.rbxlx` untuk Roblox. Impor .rbxlx mendukung Part dan SpawnLocation di Workspace serta satu Script aktif per Part. Impor menjaga susunan Model dan Folder yang berisi Part serta elemen UI sederhana di StarterGui. Impor mungkin menghilangkan properti dan class lain. Pertahankan berkas asli.
 - **Sinyal Terakhir** meminta pemain mendekati tiga suar berurutan lalu kembali ke spawn dalam 25 detik. Jangan ubah nama Suar 1–3 tanpa memperbarui skrip pada Spawn.
 
 - **Lava Rush** memakai tombol, gerbang, checkpoint, lava, pelontar, koin dan finis. Pilih balok di Explorer, atur Mekanik, lalu samakan saluran tombol dan gerbang. Uji lokal mengenali skrip bawaan. Skrip Luau kustom bisa dicek sintaksnya lewat editor dan berjalan di Roblox.
 
+## Menulis dan menguji Luau
+
+Buka **Window → Source** atau ketuk ikon kode di sebelah tab proyek. Di dunia kosong, **Scratch** langsung terbuka. Ketik `print(6 * 7)` lalu ketuk **Run**. Console menampilkan `42` dan Workspace tetap kosong. Scratch disimpan lokal saat memilih **Simpan** dan tidak masuk ke proyek, ekspor atau MCP.
+
+![Source, Console dan Environment](docs/preview/console.png)
+
+- **Scripts** membuka skrip lain tanpa menutup tab aktif. Titik di tab menandai perubahan. **Outline** membawa kursor ke fungsi atau event. **Find in scripts** menyertakan perubahan yang belum disimpan.
+- **Cek semua** melaporkan kesalahan sintaks pertama pada masing-masing skrip. Ketuk hasilnya untuk berpindah ke baris terkait. Pemeriksaan sintaks tidak mengeksekusi skrip.
+- **Run** menjalankan pilihan atau seluruh tab dalam worker Luau lokal. Ketik ekspresi di Console, lihat variabel global di **Environment** dan buka kembali perintah di **History**. Sesi berakhir saat editor ditutup, direset atau dihentikan. Setiap eksekusi dibatasi tiga detik. Jalankan hanya kode tepercaya.
+- Untuk Part dan SpawnLocation, coba `print(script.Parent.Name, script.Parent.Size.X)`. Setiap eksekusi menerima salinan properti dasar objek. Perubahan pada salinan itu muncul di Console dan tidak memindahkan objek di viewport. Layanan seperti `game`, `workspace`, event fisika dan multipemain memerlukan Roblox Studio.
+- **Simpan** menyimpan semua tab dan kembali ke dunia 3D. Sekali **Undo** membatalkan perubahan skrip proyek tersebut. Bila aplikasi terhenti, buka Source pada proyek yang sama untuk memeriksa draf yang berhasil dipulihkan.
+
+## Mengelola banyak objek dan versi
+
+![Data Viewer untuk objek di dunia 3D](docs/preview/data.png)
+
+**Window → Data Viewer** menampilkan objek proyek dalam tabel. Ketuk judul kolom untuk mengurutkan, atau saring tabel menurut nama, grup, material, status Locked, Unanchored dan keberadaan skrip. Ketuk nama untuk fokus atau kolom Script untuk membuka kode. **Pilih hasil** memilih semua objek yang terlihat di tabel untuk diedit bersama.
+
+**File → Riwayat proyek** menyimpan versi bernama di perangkat. Saat beralih proyek, Xstudio juga menyimpan hingga 12 cadangan otomatis. Versi lokal dapat hilang jika data aplikasi dibersihkan. Untuk salinan terpisah, gunakan **File → Unduh proyek**.
+
+Di viewport, gunakan **Ctrl+K** untuk mencari perintah dan objek, **Ctrl+.** untuk mencari skrip dan fungsi, serta **Shift+F** untuk fokus. Di Source, tekan **Ctrl+F** untuk cari dan ganti, **Ctrl+Shift+F** untuk pencarian lintas skrip, **Ctrl+G** untuk ke baris, **Ctrl+Enter** untuk pilihan atau baris aktif, **Ctrl+Shift+Enter** untuk seluruh tab, dan **Ctrl+S** untuk menyimpan semua tab.
+
 ## Pasang di Android
 
-Unduh APK Preview di atas lalu buka file APK di HP. Android mungkin meminta izin memasang aplikasi dari browser atau pengelola file. Periksa sumber dan file checksum pada halaman rilis. Simpan cadangan proyek sebelum menghapus data aplikasi.
+Unduh APK di atas lalu buka file APK di HP. Android mungkin meminta izin memasang aplikasi dari browser atau pengelola file. Periksa sumber dan file checksum pada halaman rilis. Simpan cadangan proyek sebelum menghapus data aplikasi.
 
 ## Jalankan server sendiri (opsional)
 
@@ -84,7 +106,7 @@ Lihat [panduan publikasi resmi Roblox](https://create.roblox.com/docs/cloud/guid
 
 Gunakan Linux dengan Node 24, JDK 21, Android SDK Platform 35, Build Tools 35.0.0 dan zip. Siapkan keystore privat dengan alias xstudio dan password di luar repo. Atur ANDROID_HOME, XSTUDIO_KEYSTORE, dan XSTUDIO_PASSWORD_FILE. Jalankan npm ci lalu bash android/build.sh. Skrip memeriksa alignment dan tanda tangan serta menghasilkan dist/Xstudio.apk. Gunakan kunci yang sama dan naikkan versionCode saat memperbarui rilis.
 
-Untuk membuat APK uji dengan paket terpisah, jalankan `XSTUDIO_VARIANT=preview bash android/build.sh` dengan kunci uji sendiri. Setelah build APK, jalankan `node scripts/check-apk.js` untuk memeriksa editor yang dibundel dengan kebijakan WebView di Chromium. Hasil tangkapan layar disimpan di `dist/screens`. Perintah ini memerlukan unzip dan Chromium. Jalankan sebelum build web berikutnya karena Vite mengosongkan dist.
+Untuk membuat APK uji dengan paket terpisah, jalankan `XSTUDIO_VARIANT=debug bash android/build.sh` dengan kunci uji sendiri. Setelah build APK, jalankan `node scripts/check-apk.js` untuk memeriksa editor yang dibundel dengan kebijakan WebView di Chromium. Hasil tangkapan layar disimpan di `dist/screens`. Perintah ini memerlukan unzip dan Chromium. Jalankan sebelum build web berikutnya karena Vite mengosongkan dist.
 
 ## Verifikasi
 
@@ -98,4 +120,6 @@ npm run examples
 lune run scripts/check.luau
 ```
 
-Tes memakai klien MCP SDK, Chromium dengan emulasi sentuh, dan respons Roblox simulasi. Lune membaca enam file .rbxlx dan mengompilasi Luau. Tes tidak memublikasikan konten dan tidak menggantikan pengujian perangkat fisik atau Roblox Studio.
+Tes memakai klien MCP SDK, Chromium dengan emulasi sentuh, dan respons Roblox simulasi. Lune membaca tujuh file .rbxlx dan mengompilasi Luau. Tes tidak memublikasikan konten dan tidak menggantikan pengujian perangkat fisik atau Roblox Studio.
+
+Workflow [Install Xstudio on Android 15](https://github.com/BlacMagister/Xstudio/actions/workflows/android-smoke.yml) memasang APK rilis di emulator bersih, memeriksa apakah viewport dunia kosong dirender dalam dua orientasi dan menyimpan tangkapan layar pengujian selama tujuh hari.

@@ -13,14 +13,17 @@ mkdir -p "$dir"/{assets,dex,classes}
 cp dist/index.html THIRD_PARTY.md "$dir/assets/"
 "$tools/aapt2" compile --dir android/res -o "$dir/resources.zip"
 manifest=android/AndroidManifest.xml
-# A differently signed test build must not replace the user's installed release.
-if [[ "${XSTUDIO_VARIANT:-release}" == preview ]]; then
-    sed -e 's/package="id.xstudio.editor"/package="id.xstudio.editor.preview"/' \
-        -e 's/android:label="Xstudio"/android:label="Xstudio Preview"/' \
-        -e 's/versionName="\([^"]*\)"/versionName="\1-preview"/' \
+# The release manifest is authoritative. Debug builds install separately.
+case "${XSTUDIO_VARIANT:-release}" in
+  release) ;;
+  debug)
+    sed -e 's/package="id.xstudio.android"/package="id.xstudio.android.debug"/' \
+        -e 's/android:label="Xstudio"/android:label="Xstudio Debug"/' \
         "$manifest" > "$dir/AndroidManifest.xml"
     manifest="$dir/AndroidManifest.xml"
-fi
+    ;;
+  *) echo 'XSTUDIO_VARIANT must be release or debug' >&2; exit 1 ;;
+esac
 "$tools/aapt2" link -I "$platform" --manifest "$manifest" \
     -A "$dir/assets" -o "$dir/package.apk" "$dir/resources.zip"
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$platform:$tools/core-lambda-stubs.jar" \

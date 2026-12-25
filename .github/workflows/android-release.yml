@@ -17,6 +17,10 @@ jobs:
           sha256sum -c Xstudio.apk.sha256
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           case "$GITHUB_REF_NAME" in
+            v1.*)
+              package=id.xstudio.android
+              cert=bcc599a3f9cc4fb4c1fbf6f9d552131f87aa694c5d5199107800c0f21926e834
+              ;;
             *-preview)
               package=id.xstudio.editor.preview
               cert=eb860e1a7924f845e65a1e8c344c2e3bddb3a10f00aad62de35df2723e9a1306

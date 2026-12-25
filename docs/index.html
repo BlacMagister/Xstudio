@@ -181,7 +181,7 @@
       }
       .phone {
         width: clamp(246px, 32vh, 340px);
-        aspect-ratio: 412/850;
+        aspect-ratio: 390/844;
         border-radius: 34px;
         overflow: hidden;
         box-shadow:
@@ -295,9 +295,12 @@
     </header>
     <main>
       <section class="left">
-        <div class="version">Android &nbsp;·&nbsp; v0.3.0 Preview</div>
+        <div class="version">Android &nbsp;·&nbsp; v1.0.0</div>
         <h1>Bikin game<br />Roblox <em>dari HP.</em></h1>
-        <p>Mulai dari dunia kosong, susun model dan UI, lalu uji permainanmu di Xstudio.</p>
+        <p>
+          Bangun dunia 3D dari nol, kelola objek di Data Viewer dan coba kode Luau langsung di
+          konsol.
+        </p>
         <div class="buttons">
           <a
             class="download"
@@ -326,14 +329,19 @@
               /></svg
           ></a>
         </div>
-        <small>Android 8+ &nbsp;·&nbsp; 2,5 MB &nbsp;·&nbsp; WebView terbaru<br />Memperbarui Preview 0.2.0. Terpasang terpisah dari 0.1.0.</small>
+        <small
+          >Android 8+ &nbsp;·&nbsp; 2,5 MB &nbsp;·&nbsp; WebView terbaru<br />Terpasang terpisah
+          dari 0.x. Pindahkan proyek lewat berkas .xstudio.</small
+        >
       </section>
       <figure aria-label="Pratinjau Xstudio dalam simulasi HP">
-        <div class="phone"><img id="preview" alt="Editor 3D Xstudio" src="preview/blank.png" /></div>
+        <div class="phone">
+          <img id="preview" alt="Editor 3D Xstudio" src="preview/blank.png" />
+        </div>
         <nav aria-label="Pilih pratinjau">
           <button aria-pressed="true" data-name="preview/blank">Editor</button>
           <button aria-pressed="false" data-name="preview/properties">Properties</button>
-          <button aria-pressed="false" data-name="preview/script">Luau</button>
+          <button aria-pressed="false" data-name="preview/part-console">Luau</button>
         </nav>
       </figure>
     </main>

@@ -88,6 +88,15 @@ try {
   await page.tap('#compile')
   await page.waitForFunction(() => document.querySelector('#output').textContent.includes('valid.'))
   await snap('script')
+  await page.fill(
+    '#code',
+    'local part = script.Parent\nlocal naik = Vector3.new(0, 3, 0)\npart.Position += naik\nprint(part.Name, part.Position.Y)',
+  )
+  await page.tap('#runCode')
+  await page.waitForFunction(() =>
+    document.querySelector('#transcript .ok')?.textContent.includes('3.5'),
+  )
+  await snap('part-console')
   await page.tap('#keep')
   await page.tap('[data-ribbon=home]')
   await page.tap('#mobileprops')
@@ -147,6 +156,47 @@ try {
   await page.tap('#project')
   await page.tap('#new')
   assert.equal(await page.locator('#screenUI .widget').count(), 0)
+  await page.tap('#sourceDesk')
+  await page.fill(
+    '#code',
+    '-- Hitung skor ronde\nlocal function total(koin, bonus)\n    return koin * 10 + bonus\nend\n\nkoin = 8\nbonus = 15\nskor = total(koin, bonus)\nprint("Skor akhir", skor)',
+  )
+  await page.tap('#runCode')
+  await page.waitForFunction(() =>
+    document.querySelector('#transcript .ok')?.textContent.includes('95'),
+  )
+  await page.tap('#vars')
+  await snap('console')
+  await page.tap('#keep')
+  assert.equal(await page.textContent('#count'), '0')
+  await page.tap('#project')
+  await page.tap('#chooseTemplate')
+  await page.tap('[data-template=lava]')
+  await page.tap('#sourceDesk')
+  await page.locator('#scriptNames button').nth(1).tap()
+  await page.tap('[data-side=outlineList]')
+  await page.tap('#findProject')
+  await page.fill('#queryFiles', 'Touched')
+  await page.locator('#queryFiles').blur()
+  await snap('source')
+  await page.tap('#dismiss')
+  await page.tap('#commands')
+  await page.fill('#commandQuery', 'gerbang')
+  await page.locator('#commandQuery').blur()
+  await snap('palette')
+  await page.tap('#dismiss')
+  await page.tap('[data-ribbon=view]')
+  await page.tap('#dataViewBtn')
+  await page.selectOption('#dataKind', 'script')
+  assert((await page.locator('#dataScroll tbody tr').count()) > 2)
+  await snap('data')
+  await page.tap('#dismiss')
+  await page.tap('#versionsBtn')
+  await page.fill('#versionLabel', 'Lava Rush · Gerbang')
+  await page.tap('#versionForm button')
+  await page.waitForSelector('.versionRow')
+  await snap('versions')
+  await page.tap('#dismiss')
   console.log('errors', errors, 'network', calls)
   assert.deepEqual(errors, [])
   assert.deepEqual(calls, [])

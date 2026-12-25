@@ -188,3 +188,37 @@ export function library(add, close, preview) {
     }
   icons()
 }
+
+// Persist the pane dimensions independently of the project and its export.
+resize('#consoleResize', (e) => {
+  const rect = $('#editor').getBoundingClientRect()
+  $('#console').style.setProperty(
+    '--logSize',
+    clamp((100 * (rect.bottom - e.clientY)) / rect.height, 15, 65) + '%',
+  )
+})
+const dimensions = [
+  [dock, '--dockW', 'px', 202, 1600],
+  [dock, '--split', '%', 24, 76],
+  [$('#console'), '--logSize', '%', 15, 65],
+]
+const layoutKey = 'xstudio-workbench-layout-v1'
+try {
+  const layout = JSON.parse(localStorage.getItem(layoutKey))
+  for (const [el, key, unit, min, max] of dimensions)
+    if (Number.isFinite(layout?.[key]))
+      el.style.setProperty(key, clamp(layout[key], min, max) + unit)
+} catch {}
+let timer
+const saveLayout = new MutationObserver(() => {
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    try {
+      const values = {}
+      for (const [el, key] of dimensions) values[key] = parseFloat(el.style.getPropertyValue(key))
+      localStorage.setItem(layoutKey, JSON.stringify(values))
+    } catch {}
+  }, 100)
+})
+for (const el of [dock, $('#console')])
+  saveLayout.observe(el, { attributes: true, attributeFilter: ['style'] })

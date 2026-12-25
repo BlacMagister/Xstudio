@@ -32,6 +32,9 @@
         ><i data-lucide="hard-drive-download"></i
       ></span>
       <div class="spacer"></div>
+      <button id="versionsBtn" title="Riwayat proyek">
+        <i data-lucide="history"></i><span>Riwayat</span>
+      </button>
       <button id="publish" title="Publikasi ke Roblox">
         <i data-lucide="cloud-upload"></i><span>Publikasi</span>
       </button>
@@ -56,6 +59,9 @@
         <button data-ribbon="view">View</button>
       </nav>
       <div id="utility" class="edit bar">
+        <button id="commands" title="Pencarian cepat (Ctrl+K)">
+          <i data-lucide="search"></i><span>Cari <kbd>Ctrl K</kbd></span>
+        </button>
         <button id="quickAI" data-tab="ai" title="Asisten AI">
           <i data-lucide="sparkles"></i>
         </button>
@@ -195,6 +201,7 @@
           <button id="reset"><i data-lucide="scan"></i>Reset</button>
         </div>
         <div data-group="view">
+          <button id="dataViewBtn"><i data-lucide="grid-3x3"></i>Data Viewer</button>
           <button id="showOutput"><i data-lucide="square-terminal"></i>Output</button>
           <button id="showAI"><i data-lucide="sparkles"></i>Asisten</button>
         </div>
@@ -223,9 +230,15 @@
           <button id="placeTab" title="Pengaturan proyek">
             <i data-lucide="earth"></i><span id="name"></span>
           </button>
+          <button id="sourceDesk" title="Buka editor skrip proyek">
+            <i data-lucide="code-xml"></i><span>Source</span>
+          </button>
           <button id="newTab" title="Buka template"><i data-lucide="plus"></i></button>
           <div class="spacer"></div>
           <button id="restoreSize" hidden>Fit</button>
+          <button id="focusLayout" title="Fokus viewport (Shift+F)" aria-pressed="false">
+            <i data-lucide="maximize-2"></i>
+          </button>
           <button id="dockToggle" title="Tampilkan atau sembunyikan panel">
             <i data-lucide="panel-right"></i>
           </button>
@@ -266,6 +279,7 @@
           </section>
         </div>
         <section id="console" class="edit" hidden>
+          <div id="consoleResize"></div>
           <div class="dockTitle">
             Output
             <input type="search" id="logSearch" placeholder="Filter" aria-label="Filter Output" />

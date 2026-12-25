@@ -99,6 +99,10 @@ export function setupTools({
     ])
   $('#windows').onclick = () =>
     menu('Window', [
+      ['Source', 'code-xml', 'sourceDesk'],
+      ['Data Viewer', 'grid-3x3', 'dataViewBtn'],
+      ['Pencarian cepat', 'search', 'commands', 'Ctrl K'],
+      ['Fokus viewport', 'maximize-2', 'focusLayout', 'Shift F'],
       ['Explorer', 'list-tree', 'showExplorer'],
       ['Properties', 'panels-top-left', 'showProps'],
       ['Toolbox', 'hammer', 'toolbox'],
@@ -110,6 +114,7 @@ export function setupTools({
         () => {
           const dock = $('aside')
           dock.removeAttribute('style')
+          $('#console').style.removeProperty('--logSize')
           dock.classList.remove('closed', 'noProps', 'noTree')
           $('#library').hidden = $('#console').hidden = true
           $('#restoreSize').click()
@@ -121,8 +126,8 @@ export function setupTools({
     ])
   $('#helpMenu').onclick = () =>
     modal(
-      'Xstudio · 0.3.0',
-      '<p>Putar HP mendatar untuk menampilkan Explorer dan Properties berdampingan dengan viewport. Seret batas panel untuk mengatur ukuran.</p><h3>Viewport</h3><p>Seret ruang kosong untuk memutar kamera. Gunakan dua jari untuk geser dan zoom. Pilih Part lalu seret untuk memindahkannya.</p><p>1–4 · Select, Move, Scale, Rotate<br>WASD + QE · Kamera<br>F · Fokus pilihan<br>Alt + klik · Pilih anggota Model<br>Shift · Matikan snap saat menyeret<br>Ctrl G / Ctrl U · Group / Ungroup<br>F5 / Shift F5 · Test / Stop</p><p>Test menjalankan mekanik bawaan Xstudio. Gunakan Roblox Studio untuk menguji skrip kustom dan layanan Roblox.</p>',
+      'Xstudio · 1.0.0',
+      '<p>Putar HP mendatar untuk menampilkan Explorer dan Properties berdampingan dengan viewport. Seret batas panel untuk mengatur ukuran.</p><h3>Viewport</h3><p>Seret ruang kosong untuk memutar kamera. Gunakan dua jari untuk geser dan zoom. Pilih Part lalu seret untuk memindahkannya.</p><p>Ctrl K · Perintah, objek dan skrip<br>Ctrl . · Fungsi dan event<br>Shift F · Fokus viewport<br>1–4 · Select, Move, Scale, Rotate<br>WASD + QE · Kamera<br>F · Fokus pilihan<br>Alt + klik · Pilih anggota Model<br>Shift · Matikan snap saat menyeret<br>Ctrl G / Ctrl U · Group / Ungroup<br>F5 / Shift F5 · Test / Stop</p><p>Test menjalankan mekanik bawaan Xstudio. Gunakan Roblox Studio untuk menguji skrip kustom dan layanan Roblox.</p>',
     )
   $('#transform').onclick = () => {
     const selected = selection()

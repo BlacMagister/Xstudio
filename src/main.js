@@ -1,11 +1,16 @@
 import { parsePlace } from './import.js'
 import { behaviorOf, materials } from './mechanics.js'
 import { $, all, dialog, modal, icons, icon, symbols } from './ui.js'
-import { checkSyntax, compile, openScript } from './scripts.js'
+import { checkSyntax, checkProject } from './scripts.js'
+import { backup, versions } from './versions.js'
+import { dataView } from './data-view.js'
+import { palette } from './palette.js'
+import { openDesk } from './source-desk.js'
 import { properties } from './properties.js'
 import { android, native } from './android.js'
 import './style.css'
 import './studio.css'
+import './workbench.css'
 import { duplicate, hierarchy, wrap } from './hierarchy.js'
 import { explorer, folded, groupFields } from './explorer.js'
 import { library, output, reveal } from './docks.js'
@@ -80,17 +85,17 @@ function refresh(fit = false) {
   if (fit) view?.home()
   inspector()
 }
-function save(fit) {
+function persist(project) {
   try {
-    localStorage.setItem(key, JSON.stringify(p))
+    localStorage.setItem(key, JSON.stringify(project))
     $('#saved').hidden = false
+    return true
   } catch {
-    toast('Penyimpanan gagal. Unduh proyek agar aman.')
     $('#saved').hidden = true
+    return false
   }
-  refresh(fit)
 }
-function commit(next, i = -1, fit = false, group = null) {
+function commit(next, i = -1, fit = false, group = null, requireStorage = false) {
   try {
     validate(next)
   } catch (e) {
@@ -99,13 +104,24 @@ function commit(next, i = -1, fit = false, group = null) {
     return false
   }
   if (JSON.stringify(p) === JSON.stringify(next)) return true
+  if (!persist(next)) {
+    if (requireStorage) {
+      toast('Skrip gagal disimpan. Salin kode atau kosongkan penyimpanan, lalu coba lagi.')
+      return false
+    }
+    toast('Penyimpanan gagal. Unduh proyek agar aman.')
+  }
+  if (fit)
+    backup(p).catch(() =>
+      output('Gagal menyimpan cadangan otomatis. Unduh proyek untuk menyimpan salinan.', true),
+    )
   undo.push(p)
   if (undo.length > 40) undo.shift()
   redo.length = 0
   p = next
   choose(Array.isArray(i) ? i : i < 0 ? [] : [i])
   active = group
-  save(fit)
+  refresh(fit)
   return true
 }
 function travel(src, dst) {
@@ -113,7 +129,8 @@ function travel(src, dst) {
   dst.push(p)
   p = src.pop()
   choose([])
-  save(true)
+  if (!persist(p)) toast('Penyimpanan gagal. Unduh proyek agar aman.')
+  refresh(true)
 }
 $('#undo').onclick = () => travel(undo, redo)
 $('#redo').onclick = () => travel(redo, undo)
@@ -583,7 +600,7 @@ function inspector() {
     choose([i])
     view?.tool(selection, mode)
     inspector()
-    openScript(p.items[i], edit)
+    openScript(i)
   })
   if (ui.active) ui.form()
   else if (group)
@@ -597,23 +614,35 @@ function inspector() {
   else properties(o, selection, classOf, edit)
   icons()
 }
-$('#openScript').onclick = () => openScript(p.items[selected], edit)
-$('#checkScripts').onclick = () => {
-  const scripts = p.items.map((o) => o.script)
-  const count = scripts.filter(Boolean).length
-  modal(
-    'Analisis Luau',
-    '<p>' +
-      count +
-      ' skrip · Pemeriksaan sintaks lokal</p><pre id="output"></pre><button id="compile">Periksa lagi</button>',
+function openScript(i, at) {
+  openDesk(
+    p,
+    i,
+    (base, changes) => {
+      if (p !== base) {
+        toast('Proyek sudah berubah. Salin kode sebelum membuka ulang.')
+        return false
+      }
+      const next = structuredClone(p)
+      for (const { index, script } of changes) next.items[index].script = script
+      return commit(next, selection, false, active, true)
+    },
+    at,
   )
-  $('#compile').onclick = () => compile(scripts)
-  if (count) $('#compile').click()
-  else {
-    $('#output').textContent = 'Belum ada skrip. Pilih objek dan buka Luau untuk menambahkan skrip.'
-    $('#compile').hidden = true
-  }
 }
+$('#openScript').onclick = () => openScript(selected)
+$('#sourceDesk').onclick = () => {
+  const i =
+    selected >= 0
+      ? selected
+      : Math.max(
+          0,
+          p.items.findIndex((o) => o.script),
+        )
+
+  openScript(i)
+}
+$('#checkScripts').onclick = () => checkProject(p.items, openScript)
 $('#audit').onclick = () => {
   const report = audit(p)
   modal(
@@ -668,6 +697,26 @@ function openProject(text) {
     openScene(project)
   }
 }
+$('#versionsBtn').onclick = () => versions(p, openScene)
+function focusObjects(indices) {
+  multi = false
+  pressed($('#multi'), false)
+  pick(indices)
+  view?.focus()
+  closePanel()
+}
+$('#dataViewBtn').onclick = () => dataView(p, classOf, focusObjects, openScript)
+function quickSearch(scope) {
+  palette(p, (i) => focusObjects([i]), openScript, scope)
+}
+$('#commands').onclick = () => quickSearch()
+function toggleFocus() {
+  closePanel()
+  const focused = document.body.classList.toggle('focused')
+  pressed($('#focusLayout'), focused)
+  $('#focusLayout').title = focused ? 'Kembali ke editor' : 'Fokus viewport (Shift+F)'
+}
+$('#focusLayout').onclick = toggleFocus
 $('#project').onclick = () => {
   modal(
     'Proyek',
@@ -676,6 +725,7 @@ $('#project').onclick = () => {
         ['new', 'file-plus', 'Dunia baru kosong'],
         ['chooseTemplate', 'layout-grid', 'Buka template'],
         ['open', 'folder-open', 'Buka proyek'],
+        ['projectHistory', 'history', 'Riwayat proyek'],
         ['save', 'file-down', 'Unduh proyek'],
         ['export', 'download', 'Ekspor .rbxlx'],
         ['connect', 'plug', 'Hubungkan MCP'],
@@ -693,6 +743,7 @@ $('#project').onclick = () => {
   }
   $('#new').onclick = () => openScene(empty())
   $('#chooseTemplate').onclick = templates
+  $('#projectHistory').onclick = () => $('#versionsBtn').click()
   $('#open').onclick = async () => {
     if (!android) return $('#file').click()
     try {
@@ -781,6 +832,20 @@ document.onkeydown = (e) => {
   }
   const key = e.key.toLowerCase(),
     ctrl = e.ctrlKey || e.metaKey
+  if (ctrl && (key === 'k' || key === '.')) {
+    e.preventDefault()
+    if (document.body.classList.contains('focused')) toggleFocus()
+    quickSearch(key === '.' ? 'script' : 'all')
+    return
+  }
+  if (
+    (e.shiftKey && key === 'f' && !ctrl) ||
+    (key === 'escape' && document.body.classList.contains('focused'))
+  ) {
+    e.preventDefault()
+    toggleFocus()
+    return
+  }
   if ((e.shiftKey && e.code === 'Digit2') || (e.altKey && key === 'r')) {
     e.preventDefault()
     ribbon('model')
@@ -843,8 +908,9 @@ document.onkeydown = (e) => {
   }
 }
 window.xstudioBack = () => {
-  if (dialog.open) dialog.close()
+  if (dialog.open) $('#dismiss').click()
   else if (playing) play(false)
+  else if (document.body.classList.contains('focused')) toggleFocus()
   else if (document.body.classList.contains('open')) closePanel()
   else if (!$('#library').hidden) $('#library').hidden = true
   else if (!$('#console').hidden) $('#console').hidden = true

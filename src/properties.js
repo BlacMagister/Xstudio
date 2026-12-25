@@ -1,7 +1,6 @@
 import { $, all, dialog, modal, icon, icons } from './ui.js'
 import { catalog } from './world.js'
 import { behaviorOf, behaviors, labels, materials } from './mechanics.js'
-import { openScript } from './scripts.js'
 
 const collapsed = new Set()
 function filterProps() {
@@ -172,7 +171,7 @@ export function properties(o, selection, classOf, edit) {
         edit({ [k]: k === 'size' && uniform ? [v, v, v] : arr })
       }),
   )
-  $('#script').onclick = () => openScript(o, edit)
+  $('#script').onclick = () => $('#openScript').click()
   filterProps()
   icons()
 }

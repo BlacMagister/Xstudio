@@ -1,13 +1,16 @@
-Unduh **Xstudio.apk** untuk Android 8 atau lebih baru dengan WebView terbaru dan OpenGL ES 3.
+**Xstudio 1.0.0** adalah rilis Android bertanda tangan. Unduh **Xstudio.apk** untuk Android 8 atau lebih baru dengan Android System WebView terbaru dan OpenGL ES 3.
 
-**Pemasangan**
-Preview 0.3.0 bisa dipasang langsung di atas Preview 0.2.0. Jika masih memakai 0.1.0, kedua aplikasi akan terpasang terpisah. Simpan proyek lama melalui **Unduh proyek** dan buka salinan `.xstudio` lewat **File → Buka proyek** di versi baru.
+### Pindah dari versi 0.x
 
-**Perubahan utama**
+Rilis ini memakai paket baru `id.xstudio.android` dengan kunci rilis baru. Versi 0.x tetap terpasang dan datanya terpisah. Di aplikasi lama, pilih **File → Unduh proyek**. Buka berkas `.xstudio` itu lewat **File → Buka proyek** di versi baru. Pastikan proyek lengkap sebelum mencopot aplikasi lama. Pindahkan semua proyek yang diperlukan dan putuskan koneksi MCP lama secara terpisah.
 
-- Instalasi baru dimulai dengan Workspace kosong. Proyek tersimpan tetap dipulihkan saat aplikasi dibuka kembali.
-- Putar HP mendatar untuk melihat Explorer dan Properties bersamaan. Seret pembatas untuk mengubah ukuran panel.
-- Kelompokkan Part ke dalam Model dan Folder, lalu ekspor ke `.rbxlx`.
-- Buat Frame, TextLabel dan TextButton di tab UI. Periksa sintaks skrip melalui editor Luau dan lihat diagnostik di Output.
+### Yang baru
 
-Mode Test mendukung mekanik bawaan. Eksekusi skrip kustom dan pengujian multipemain memerlukan Roblox Studio resmi. Pengujian memakai simulasi browser dan belum mencakup HP fisik.
+- Instalasi baru dibuka dengan **Workspace kosong**. Proyek terakhir tersimpan otomatis di perangkat.
+- **Window → Source** membuka beberapa tab Luau. Cari di semua skrip, lompat ke fungsi atau event, periksa sintaks dan simpan perubahan bersama. Draf yang terputus dapat dipulihkan saat Source dibuka kembali pada proyek yang sama.
+- **Console**, **Environment** dan **History** mendukung eksperimen Luau lokal. Gunakan Scratch untuk mencoba kode tanpa menambah objek. Pada Part, Run menyediakan salinan sementara `script.Parent` dan menampilkan perubahannya di Console.
+- **Window → Data Viewer** menyaring dan mengurutkan objek. Ketuk nama untuk fokus, kolom Script untuk membuka kode, atau **Pilih hasil** untuk mengedit beberapa objek sekaligus.
+- Cari perintah, objek, fungsi dan event dengan tombol pencarian atau Ctrl+K. Ukuran panel tersimpan di perangkat.
+- **File → Riwayat proyek** menyimpan versi bernama dan hingga 12 cadangan otomatis. Simpan juga salinan `.xstudio` di luar aplikasi.
+
+Run menjalankan kode yang kamu pilih secara lokal. Jalankan hanya kode tepercaya. Mode Test memakai mekanik bawaan. Layanan Roblox, event fisika dan uji multipemain memerlukan Roblox Studio. Pengujian mencakup isi APK di Chromium, simulasi antarmuka Android dan validasi berkas ekspor. Belum diuji di HP fisik.

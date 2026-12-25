@@ -1,5 +1,16 @@
 import {
   createIcons,
+  Files,
+  Braces,
+  Zap,
+  Maximize2,
+  Save,
+  History,
+  Command,
+  ChevronRight,
+  Bookmark,
+  Clock3,
+  Archive,
   Earth,
   Video,
   Users,
@@ -83,6 +94,17 @@ import {
 const icons = () => {
   createIcons({
     icons: {
+      Files,
+      Braces,
+      Zap,
+      Maximize2,
+      Save,
+      History,
+      Command,
+      ChevronRight,
+      Bookmark,
+      Clock3,
+      Archive,
       Earth,
       Video,
       Users,
@@ -230,7 +252,17 @@ function modal(title, html) {
   if (dialog.dataset.anchor) alignMenu()
   dialog.scrollTop = 0
 }
-$('#dismiss').onclick = () => dialog.close()
+function requestClose() {
+  if ($('#desk')) $('#desk').dispatchEvent(new Event('request-close'))
+  else dialog.close()
+}
+$('#dismiss').onclick = requestClose
+dialog.oncancel = (e) => {
+  if ($('#desk')) {
+    e.preventDefault()
+    requestClose()
+  }
+}
 dialog.onclose = () => {
   if (!dialog.open) $('#body').replaceChildren()
 }

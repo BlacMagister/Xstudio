@@ -1,0 +1,44 @@
+name: Install Xstudio on Android 15
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['downloads/Xstudio.apk', '.github/workflows/android-smoke.yml', 'scripts/android-smoke.py']
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare clean Android 15 emulator
+        run: |
+          (cd downloads && sha256sum -c Xstudio.apk.sha256)
+          python3 -m pip install --only-binary=:all: Pillow
+          if [ ! -w /dev/kvm ]; then
+            sudo chown "$(id -u)" /dev/kvm
+          fi
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager --install "platform-tools" "emulator" "$image"
+          echo no | avdmanager create avd --force --name xstudio --package "$image" --device pixel_6
+      - name: Install signed APK and test both orientations
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd xstudio -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2560 -cores 2 -no-metrics > emulator.log 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -80 emulator.log; exit 1; }
+          adb shell input keyevent 82
+          adb shell wm size 780x1688
+          adb shell wm density 320
+          adb install downloads/Xstudio.apk
+          adb shell dumpsys webviewupdate | head -12
+          python3 scripts/android-smoke.py
+      - name: Save emulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xstudio-android-15
+          path: android-*.png
+          retention-days: 7

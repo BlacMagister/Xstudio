@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.Toast;
+import android.widget.Button;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -46,6 +47,18 @@ public final class EditorActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         view.setWebChromeClient(new WebChromeClient());
         view.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView web, RenderProcessGoneDetail detail) {
+                // Never reuse a killed renderer or automatically retry a failing scene.
+                if (web == view) {
+                    view = null;
+                    Button reopen = new Button(EditorActivity.this);
+                    reopen.setText("Editor terhenti. Ketuk untuk membuka kembali proyek tersimpan.");
+                    reopen.setOnClickListener(button -> recreate());
+                    setContentView(reopen);
+                }
+                web.destroy();
+                return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView web, WebResourceRequest req) {
                 if (req.isForMainFrame() && req.hasGesture()) external(req.getUrl().toString());
                 return true;
@@ -167,17 +180,20 @@ public final class EditorActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (view == null) { finish(); return; }
         view.evaluateJavascript("window.xstudioBack && window.xstudioBack()", handled -> {
             if (!"true".equals(handled)) moveTaskToBack(true);
         });
     }
-    @Override protected void onPause() { view.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); view.onResume(); }
+    @Override protected void onPause() { if (view != null) view.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (view != null) view.onResume(); }
     @Override protected void onDestroy() {
         io.shutdownNow();
-        view.removeJavascriptInterface("XstudioAndroid");
-        view.destroy();
-        view = null;
+        if (view != null) {
+            view.removeJavascriptInterface("XstudioAndroid");
+            view.destroy();
+            view = null;
+        }
         super.onDestroy();
     }
 }
