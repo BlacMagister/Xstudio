@@ -9,6 +9,7 @@ import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.Toast;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -30,14 +31,23 @@ public final class EditorActivity extends Activity {
         vault = new RobloxVault(this);
         view = new WebView(this);
         view.setBackgroundColor(Color.rgb(23,24,31));
-        setContentView(view);
         if (android.os.Build.VERSION.SDK_INT >= 35) {
-            view.setOnApplyWindowInsetsListener((v,insets) -> {
+            // WebView paints its surface edge-to-edge even when it has padding.
+            // Resize the actual surface inside the system bars and keyboard.
+            FrameLayout frame = new FrameLayout(this);
+            frame.setBackgroundColor(Color.rgb(23,24,31));
+            frame.addView(view, FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT);
+            frame.setOnApplyWindowInsetsListener((v,insets) -> {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
                         | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
                 return WindowInsets.CONSUMED;
             });
+            setContentView(frame);
+            frame.requestApplyInsets();
+        } else {
+            setContentView(view);
         }
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
