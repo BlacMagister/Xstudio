@@ -13,4 +13,6 @@ Rilis ini memakai paket baru `id.xstudio.android` dengan kunci rilis baru. Versi
 - Cari perintah, objek, fungsi dan event dengan tombol pencarian atau Ctrl+K. Ukuran panel tersimpan di perangkat.
 - **File → Riwayat proyek** menyimpan versi bernama dan hingga 12 cadangan otomatis. Simpan juga salinan `.xstudio` di luar aplikasi.
 
-Run menjalankan kode yang kamu pilih secara lokal. Jalankan hanya kode tepercaya. Mode Test memakai mekanik bawaan. Layanan Roblox, event fisika dan uji multipemain memerlukan Roblox Studio. Pengujian mencakup isi APK di Chromium, simulasi antarmuka Android dan validasi berkas ekspor. Belum diuji di HP fisik.
+Run menjalankan kode yang kamu pilih secara lokal. Jalankan hanya kode tepercaya. Mode Test memakai mekanik bawaan. Layanan Roblox, event fisika dan uji multipemain memerlukan Roblox Studio. Pengujian mencakup 16 pengujian kode, 28 skenario antarmuka, pembacaan tujuh berkas ekspor dan [instalasi di emulator Android 15](https://github.com/BlacMagister/Xstudio/actions/runs/51703791639). Belum diuji di HP fisik.
+
+[Lihat layar mendatar](https://github.com/BlacMagister/Xstudio/blob/v1.0.0/docs/preview/android-landscape.png) · [Lihat layar tegak](https://github.com/BlacMagister/Xstudio/blob/v1.0.0/docs/preview/android-portrait.png)

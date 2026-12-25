@@ -4,11 +4,11 @@
 
 **Pindah dari 0.x** — Xstudio 1.0.0 memakai paket Android `id.xstudio.android` dan kunci rilis baru. Versi lama tetap terpasang. Pilih **File → Unduh proyek** di aplikasi lama, lalu **File → Buka proyek** di 1.0.0 untuk membuka salinan `.xstudio`. Pastikan semua proyek sudah dipindahkan sebelum mencopot versi lama. Kunci publikasi dan koneksi MCP perlu disiapkan kembali.
 
-![Editor Xstudio dalam posisi mendatar](docs/preview/landscape.png)
+![Workspace kosong di emulator Android 15](docs/preview/android-landscape.png)
 
 <img alt="Workspace kosong" src="docs/preview/blank.png" width="180"> <img alt="Move dan Part" src="docs/preview/edit.png" width="180"> <img alt="Properties" src="docs/preview/properties.png" width="180"> <img alt="Konsol Luau untuk Part" src="docs/preview/part-console.png" width="180">
 
-Gambar berasal dari simulasi browser HP. APK bertanda tangan menggunakan Android System WebView, Android 8+ dan OpenGL ES 3. Perbarui WebView. Aplikasi tidak memerlukan PC atau koneksi internet untuk membuat, menyimpan dan menguji proyek lokal.
+Gambar utama berasal dari [pengujian APK di emulator Android 15](https://github.com/BlacMagister/Xstudio/actions/runs/51703791639). [Lihat layar tegak](docs/preview/android-portrait.png). Gambar fitur lainnya berasal dari simulasi browser HP. APK bertanda tangan menggunakan Android System WebView, Android 8+ dan OpenGL ES 3. Perbarui WebView. Aplikasi tidak memerlukan PC atau koneksi internet untuk membuat, menyimpan dan menguji proyek lokal.
 
 Editor 3D untuk layar sentuh dengan konektor MCP, skrip Luau dan ekspor proyek Roblox. Aplikasi independen ini memakai Three.js. Roblox Studio resmi tersedia untuk [Windows dan Mac](https://create.roblox.com/docs/studio/setup).
 
